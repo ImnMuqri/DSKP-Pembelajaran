@@ -40,6 +40,6 @@
 - [x] 3. `blok`: components for 17 block types in pupil, teacher and edit views
 - [x] 4. API: database, auth, profile, curriculum, documents, quota, feedback, admin
 - [x] 5. Worker: job queue, prompts, writers, checkers, answer verification
-- [ ] 6. Rendering: PDF, DOCX, storage
+- [x] 6. Rendering: PDF, DOCX, storage
 - [ ] 7. Web: all screens, offline queue, phone layout
 - [ ] 8. End-to-end run in a browser against the real stack, compared with the design

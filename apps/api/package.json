@@ -12,7 +12,8 @@
     "kurikulum:import": "tsx --env-file-if-exists=.env src/skrip/import-kurikulum.ts",
     "jadi-admin": "tsx --env-file-if-exists=.env src/skrip/jadi-admin.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pelayar:pasang": "playwright install chromium"
   },
   "dependencies": {
     "@bahan/kongsi": "*",
@@ -31,5 +32,8 @@
     "react-dom": "^19.3.1",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.4"
   }
 }

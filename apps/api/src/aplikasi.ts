@@ -7,12 +7,9 @@ import { muatPokok } from './kurikulum.ts'
 import { bacaSesi, laluanAuth } from './laluan/auth.ts'
 import { laluanAdmin } from './laluan/admin.ts'
 import { laluanDokumen } from './laluan/dokumen.ts'
+import { JENIS_KANDUNGAN } from './render/eksport.ts'
 import { kandunganLampiran } from './storan.ts'
 
-const JENIS_FAIL: Record<string, string> = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-}
 
 export async function binaAplikasi(ktx: Konteks, log = false): Promise<FastifyInstance> {
   const app = Fastify({ logger: log, bodyLimit: 2 * 1024 * 1024, trustProxy: true })
@@ -50,7 +47,7 @@ export async function binaAplikasi(ktx: Konteks, log = false): Promise<FastifyIn
     const f = q.k && ktx.storan.bacaBertanda ? await ktx.storan.bacaBertanda(q.k, q) : null
     if (!f) throw new RalatHttp(403, 'Pautan muat turun telah tamat. Sila muat turun semula.')
     const ext = f.namaFail.split('.').pop() ?? ''
-    return reply.header('content-type', JENIS_FAIL[ext] ?? 'application/octet-stream')
+    return reply.header('content-type', JENIS_KANDUNGAN[ext as 'pdf'] ?? 'application/octet-stream')
       .header('content-disposition', kandunganLampiran(f.namaFail))
       .header('cache-control', 'private, no-store')
       .send(f.data)
