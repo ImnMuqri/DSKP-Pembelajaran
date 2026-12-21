@@ -173,12 +173,13 @@ describe('mencipta dokumen dan kuota', () => {
 
   it('kuota dipulangkan tepat sekali', async () => {
     const { sesi } = await masuk('i@x.my')
+    await cipta(sesi) // dokumen kedua supaya pemulangan berganda tidak disembunyikan oleh had sifar
     const { id } = (await cipta(sesi)).json<{ id: string }>()
     expect(await pulangKuota(pool, id)).toBe(true)
     expect(await pulangKuota(pool, id)).toBe(false)
     await Promise.all([pulangKuota(pool, id), pulangKuota(pool, id)])
     const me = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
-    expect(me.kuota.guna).toBe(0)
+    expect(me.kuota.guna).toBe(1)
   })
 })
 

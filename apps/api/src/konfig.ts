@@ -46,7 +46,7 @@ export function bacaKonfig(env: NodeJS.ProcessEnv = process.env): Konfig {
       ? { jenis: 'r2', akaun: env.R2_ACCOUNT_ID ?? '', kunci: env.R2_ACCESS_KEY_ID ?? '', rahsiaKunci: env.R2_SECRET_ACCESS_KEY ?? '', baldi: env.R2_BUCKET }
       : { jenis: 'tempatan', folder: env.FOLDER_STORAN ?? 'storan' },
     anthropic: env.ANTHROPIC_API_KEY
-      ? { kunci: env.ANTHROPIC_API_KEY, model: env.MODEL_PENULIS ?? 'claude-sonnet-5-5', modelSemak: env.MODEL_PENYEMAK ?? 'claude-haiku-5-5' }
+      ? { kunci: env.ANTHROPIC_API_KEY, model: env.MODEL_PENULIS ?? 'claude-opus-5-5', modelSemak: env.MODEL_PENYEMAK ?? 'claude-opus-5-5' }
       : null,
     serentak: { jana: nombor('SERENTAK_JANA', 3), eksport: nombor('SERENTAK_EKSPORT', 2) },
   }

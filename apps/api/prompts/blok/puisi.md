@@ -1,0 +1,1 @@
+puisi: pantun empat kerat mesti empat baris, rima a-b-a-b, 8 hingga 12 suku kata sebaris. Dua baris pertama pembayang (alam), dua baris terakhir maksud. Pantun dua kerat dua baris, rima a-a. Isi `maksud` dengan huraian ringkas maksud puisi.
