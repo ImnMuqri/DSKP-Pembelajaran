@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<title>Jana: tahun, tema dan kemahiran</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F1FC}
+a{color:#3B32C8}a:hover{color:#2A2399}
+h1,h2,h3{font-family:'Fredoka',sans-serif}
+</style>
+</helmet>
+<div style="font-family: 'Nunito', sans-serif; color: #1E1B4B; background: #F4F1FC; min-height: 100vh">
+<div style="position: relative; background: #3B32C8; padding: 24px 24px 96px; overflow: hidden">
+  <svg aria-hidden="true" width="160" height="80" viewBox="0 0 140 70" style="position: absolute; top: 90px; right: 6%; opacity: .14"><circle cx="30" cy="45" r="25" fill="#fff"/><circle cx="65" cy="30" r="30" fill="#fff"/><circle cx="105" cy="45" r="25" fill="#fff"/><rect x="30" y="45" width="75" height="25" fill="#fff"/></svg>
+  <div style="max-width: 1160px; margin: 0 auto; background: #FFFFFF; border-radius: 999px; padding: 10px 12px 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; position: relative">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1E1B4B">
+      <span style="width: 36px; height: 36px; border-radius: 12px; background: #FFC94A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h5"/></svg></span>
+      <span style="font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px">Bahan Cikgu</span>
+    </a>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <a href="Main.dc.html" style="padding: 10px 18px; border-radius: 999px; color: #1E1B4B; font-weight: 700; text-decoration: none">Utama</a>
+      <a href="JanaJenis.dc.html" style="padding: 10px 18px; border-radius: 999px; background: #EAE6FB; color: #3B32C8; font-weight: 800; text-decoration: none">Jana</a>
+      <a href="Pustaka.dc.html" style="padding: 10px 18px; border-radius: 999px; color: #1E1B4B; font-weight: 700; text-decoration: none">Pustaka</a>
+    </div>
+    <button aria-label="Profil" style="display: flex; align-items: center; gap: 10px; border: 0; background: #F4F1FC; border-radius: 999px; padding: 6px 14px 6px 6px; font: inherit; font-weight: 700; color: #1E1B4B; cursor: pointer">
+      <span style="width: 32px; height: 32px; border-radius: 50%; background: #F7A47C; display: flex; align-items: center; justify-content: center; font-weight: 800">A</span>
+      Cikgu Aina
+    </button>
+  </div>
+  <div style="max-width: 1160px; margin: 48px auto 0; position: relative">
+    <h1 style="margin: 0; color: #FFFFFF; font-size: 40px; font-weight: 600">Jana bahan baharu</h1>
+    <p style="margin: 8px 0 0; color: #D9D5FA; font-size: 17px">Langkah 2 hingga 4 daripada 6</p>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px">
+      <span style="display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.14); color: #FFFFFF; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFC94A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Lembaran kerja</span>
+      <span style="display: inline-flex; align-items: center; background: #FFC94A; color: #1E1B4B; padding: 8px 14px; border-radius: 999px; font-weight: 800; font-size: 14px">2 · Tahun</span>
+      <span style="display: inline-flex; align-items: center; background: #FFC94A; color: #1E1B4B; padding: 8px 14px; border-radius: 999px; font-weight: 800; font-size: 14px">3 · Tema</span>
+      <span style="display: inline-flex; align-items: center; background: #FFC94A; color: #1E1B4B; padding: 8px 14px; border-radius: 999px; font-weight: 800; font-size: 14px">4 · Kemahiran</span>
+      <span style="display: inline-flex; align-items: center; border: 2px dashed rgba(255,255,255,.4); color: #D9D5FA; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px">5 · SP</span>
+      <span style="display: inline-flex; align-items: center; border: 2px dashed rgba(255,255,255,.4); color: #D9D5FA; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px">6 · Pilihan</span>
+    </div>
+  </div>
+  <svg aria-hidden="true" viewBox="0 0 1440 80" preserveAspectRatio="none" style="position: absolute; left: 0; bottom: -1px; width: 100%; height: 70px"><path d="M0 40 C 120 80, 240 0, 360 40 S 600 80, 720 40 S 960 0, 1080 40 S 1320 80, 1440 40 L1440 80 L0 80 Z" fill="#F4F1FC"/></svg>
+</div>
+
+<div style="max-width: 1160px; margin: 0 auto; padding: 24px 24px 80px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; align-items: center; gap: 14px; background: #FFF8E1; border-radius: 24px; padding: 12px 18px 12px 12px">
+      <img src="/_blob/ce205064c6d5a69d70e56c486f15052e" alt="Cikgu Aiman" style="width: 56px; height: 56px; border-radius: 50%; background: #FFC94A; object-fit: cover; object-position: top; flex-shrink: 0">
+      <span style="line-height: 1.5"><span style="font-weight: 800">Tahun sudah diisi dari profil cikgu.</span> Tukar jika cikgu mengajar kelas lain hari ini.</span>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 32px; padding: 28px">
+      <h2 style="margin: 0 0 4px; font-size: 24px; font-weight: 600">2 · Tahun</h2>
+      <p style="margin: 0 0 18px; color: #5B5880">Tahun 4 hingga 6 akan ditambah selepas ini.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <sc-for list="{{ tahun }}" as="t" hint-placeholder-count="6">
+          <button onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" disabled="{{ t.disabled }}" style="{{ t.style }}">{{ t.label }}<sc-if value="{{ t.soon }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; background: #F4F1FC; color: #5B5880; border-radius: 999px; padding: 2px 8px">Akan datang</span></sc-if></button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 32px; padding: 28px">
+      <h2 style="margin: 0 0 4px; font-size: 24px; font-weight: 600">3 · Tema</h2>
+      <p style="margin: 0 0 18px; color: #5B5880">Tema menentukan konteks petikan, perkataan dan contoh dalam bahan.</p>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{ tema }}" as="t" hint-placeholder-count="6">
+          <button onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="{{ t.style }}">
+            <span style="{{ t.dot }}"></span>
+            <span style="font-family: 'Fredoka', sans-serif; font-size: 18px; font-weight: 600">{{ t.label }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 32px; padding: 28px">
+      <h2 style="margin: 0 0 4px; font-size: 24px; font-weight: 600">4 · Kemahiran</h2>
+      <p style="margin: 0 0 18px; color: #5B5880">Hanya jenis latihan yang sesuai dengan kemahiran ini akan digunakan.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <sc-for list="{{ kemahiran }}" as="k" hint-placeholder-count="5">
+          <button onClick="{{ k.pick }}" aria-pressed="{{ k.pressed }}" style="{{ k.style }}"><span style="{{ k.num }}">{{ k.no }}</span>{{ k.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1 1 300px; background: #FFFFFF; border-radius: 32px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; position: relative; overflow: hidden">
+    <svg aria-hidden="true" width="120" height="120" viewBox="0 0 120 120" style="position: absolute; right: -30px; top: -30px"><circle cx="60" cy="60" r="60" fill="#FFF0B8"/></svg>
+    <h2 style="margin: 0; font-size: 24px; font-weight: 600; position: relative">Ringkasan</h2>
+    <div style="display: flex; flex-direction: column; gap: 12px; position: relative">
+      <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #5B5880">Jenis</span><span style="font-weight: 800; text-align: right">Lembaran kerja</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #5B5880">Tahun</span><span style="font-weight: 800; text-align: right">{{ tahunLabel }}</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #5B5880">Tema</span><span style="font-weight: 800; text-align: right">{{ temaLabel }}</span></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #5B5880">Kemahiran</span><span style="font-weight: 800; text-align: right">{{ kemLabel }}</span></div>
+    </div>
+    <div style="height: 2px; background: #F1EEFC"></div>
+    <a href="Jana.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 10px; background: #FFC94A; color: #1E1B4B; padding: 16px 24px; border-radius: 999px; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px; text-decoration: none; box-shadow: 0 5px 0 #D9A22C">Seterusnya: Pilih SP<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a href="JanaJenis.dc.html" style="text-align: center; font-weight: 700; text-decoration: none">Kembali</a>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tahun: 1, tema: 'Kekeluargaan', kem: 2 }; }
+  renderVals() {
+    const s = this.state;
+    const chip = "display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 800; cursor: pointer; padding: 12px 22px; border-radius: 999px; color: #1E1B4B; ";
+    const on = "background: #EEEBFC; border: 2px solid #3B32C8", off = "background: #FFFFFF; border: 2px solid #ECE8FA";
+    const tahun = [1,2,3,4,5,6].map((n) => {
+      const soon = n > 3, sel = s.tahun === n;
+      return { label: 'Tahun ' + n, soon, disabled: soon, pressed: sel ? 'true' : 'false',
+        style: chip + (sel ? on : off) + (soon ? '; opacity: .55; cursor: default' : ''),
+        pick: () => { if (!soon) this.setState({ tahun: n }); } };
+    });
+    const tc = { 'Kekeluargaan': '#FFC94A', 'Kebersihan dan Kesihatan': '#9ED9C3', 'Keselamatan': '#F7A47C', 'Perpaduan': '#B7ACEE', 'Kebudayaan': '#F2AE8C', 'Alam Sekitar': '#7CC7A8' };
+    const tema = Object.keys(tc).map((t) => {
+      const sel = s.tema === t;
+      return { label: t, pressed: sel ? 'true' : 'false',
+        style: 'display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: #1E1B4B; cursor: pointer; padding: 18px; border-radius: 20px; ' + (sel ? on : off),
+        dot: 'width: 34px; height: 34px; border-radius: 12px; flex-shrink: 0; background: ' + tc[t],
+        pick: () => this.setState({ tema: t }) };
+    });
+    const kl = ['Mendengar dan Bertutur', 'Membaca', 'Menulis', 'Seni Bahasa', 'Tatabahasa'];
+    const kemahiran = kl.map((l, i) => {
+      const n = i + 1, sel = s.kem === n;
+      return { label: l, no: n, pressed: sel ? 'true' : 'false', style: chip + (sel ? on : off),
+        num: 'width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; ' + (sel ? 'background: #3B32C8; color: #FFFFFF' : 'background: #F4F1FC; color: #3B32C8'),
+        pick: () => this.setState({ kem: n }) };
+    });
+    return { tahun, tema, kemahiran, tahunLabel: 'Tahun ' + s.tahun, temaLabel: s.tema, kemLabel: kl[s.kem - 1] };
+  }
+}
+</script>
+</body>
+</html>

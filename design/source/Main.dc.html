@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<title>Utama</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F1FC}
+a{color:#3B32C8}a:hover{color:#2A2399}
+h1,h2,h3{font-family:'Fredoka',sans-serif}
+</style>
+</helmet>
+<div style="font-family: 'Nunito', sans-serif; color: #1E1B4B; background: #F4F1FC; min-height: 100vh">
+
+<!-- HERO -->
+<div style="position: relative; background: #3B32C8; padding: 24px 24px 120px; overflow: hidden">
+  <svg aria-hidden="true" width="140" height="70" viewBox="0 0 140 70" style="position: absolute; top: 120px; left: 6%; opacity: .18"><circle cx="30" cy="45" r="25" fill="#fff"/><circle cx="65" cy="30" r="30" fill="#fff"/><circle cx="105" cy="45" r="25" fill="#fff"/><rect x="30" y="45" width="75" height="25" fill="#fff"/></svg>
+  <svg aria-hidden="true" width="180" height="90" viewBox="0 0 140 70" style="position: absolute; top: 70px; right: 8%; opacity: .14"><circle cx="30" cy="45" r="25" fill="#fff"/><circle cx="65" cy="30" r="30" fill="#fff"/><circle cx="105" cy="45" r="25" fill="#fff"/><rect x="30" y="45" width="75" height="25" fill="#fff"/></svg>
+  <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" style="position: absolute; top: 260px; right: 22%"><path d="M12 2l2.4 7.2H22l-6 4.6 2.3 7.2L12 16.6 5.7 21l2.3-7.2-6-4.6h7.6z" fill="#FFC94A"/></svg>
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" style="position: absolute; top: 330px; left: 16%"><path d="M12 2l2.4 7.2H22l-6 4.6 2.3 7.2L12 16.6 5.7 21l2.3-7.2-6-4.6h7.6z" fill="#F7A47C"/></svg>
+
+  <!-- NAV -->
+  <div style="max-width: 1160px; margin: 0 auto; background: #FFFFFF; border-radius: 999px; padding: 10px 12px 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; position: relative">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1E1B4B">
+      <span style="width: 36px; height: 36px; border-radius: 12px; background: #FFC94A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h5"/></svg></span>
+      <span style="font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px">Bahan Cikgu</span>
+    </a>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <a href="Main.dc.html" style="padding: 10px 18px; border-radius: 999px; background: #EAE6FB; color: #3B32C8; font-weight: 800; text-decoration: none">Utama</a>
+      <a href="JanaJenis.dc.html" style="padding: 10px 18px; border-radius: 999px; color: #1E1B4B; font-weight: 700; text-decoration: none">Jana</a>
+      <a href="Pustaka.dc.html" style="padding: 10px 18px; border-radius: 999px; color: #1E1B4B; font-weight: 700; text-decoration: none">Pustaka</a>
+    </div>
+    <button aria-label="Profil" style="display: flex; align-items: center; gap: 10px; border: 0; background: #F4F1FC; border-radius: 999px; padding: 6px 14px 6px 6px; font: inherit; font-weight: 700; color: #1E1B4B; cursor: pointer">
+      <span style="width: 32px; height: 32px; border-radius: 50%; background: #F7A47C; display: flex; align-items: center; justify-content: center; font-weight: 800">A</span>
+      Cikgu Aina
+    </button>
+  </div>
+
+  <!-- GREETING -->
+  <div style="max-width: 1160px; margin: 40px auto 0; display: flex; flex-wrap: wrap; gap: 32px; align-items: center; justify-content: space-between; position: relative">
+    <div style="flex: 1 1 520px; min-width: 0">
+      <p style="margin: 0 0 8px; color: #FFC94A; font-weight: 800; letter-spacing: .04em">SELAMAT PETANG</p>
+      <h1 style="margin: 0; color: #FFFFFF; font-size: 52px; line-height: 1.1; font-weight: 600">Cikgu Aina, nak sediakan<br>bahan apa hari ini?</h1>
+      <p style="margin: 16px 0 0; color: #D9D5FA; font-size: 18px; line-height: 1.55; max-width: 560px">Pilih SP dari DSKP, dan kami sediakan lembaran kerja, bahan mengajar, modul atau soalan pentaksiran untuk kelas anda.</p>
+    <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 28px">
+      <a href="JanaJenis.dc.html" style="display: inline-flex; align-items: center; gap: 10px; background: #FFC94A; color: #1E1B4B; padding: 18px 30px; border-radius: 999px; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 20px; text-decoration: none; box-shadow: 0 6px 0 #D9A22C">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Jana bahan baharu
+      </a>
+      <span style="color: #D9D5FA; font-weight: 700; font-size: 14px">8 daripada 10 janaan berbaki hari ini</span>
+    </div>
+    </div>
+    <div style="flex: 0 0 300px; display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: -40px">
+      <div style="position: relative; background: #FFFFFF; border-radius: 24px; padding: 12px 20px; font-family: 'Fredoka', sans-serif; font-size: 18px; font-weight: 600; color: #1E1B4B">
+        Hai cikgu! Jom siapkan bahan hari ini.
+        <svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14" style="position: absolute; left: 50%; bottom: -12px; margin-left: -11px"><path d="M0 0 L22 0 L11 14 Z" fill="#FFFFFF"/></svg>
+      </div>
+      <img src="/_blob/68e9f8cc4b05e9c681dcb100649354ec" alt="Cikgu Aiman melambai" style="width: 230px; height: 343px; margin-top: 14px; object-fit: contain">
+    </div>
+  </div>
+
+  <svg aria-hidden="true" viewBox="0 0 1440 80" preserveAspectRatio="none" style="position: absolute; left: 0; bottom: -1px; width: 100%; height: 80px"><path d="M0 40 C 120 80, 240 0, 360 40 S 600 80, 720 40 S 960 0, 1080 40 S 1320 80, 1440 40 L1440 80 L0 80 Z" fill="#F4F1FC"/></svg>
+</div>
+
+<!-- JANA CEPAT -->
+<div style="max-width: 1160px; margin: 0 auto; padding: 32px 24px 0">
+  <h2 style="margin: 0 0 20px; font-size: 28px; font-weight: 600">Jana cepat</h2>
+  <div style="display: flex; flex-wrap: wrap; gap: 20px">
+    <a href="JanaAsas.dc.html" style="flex: 1 1 220px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 24px; text-decoration: none; color: #1E1B4B; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 2px 0 #E2DCF7">
+      <span style="width: 56px; height: 56px; border-radius: 20px; background: #FFF0B8; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>
+      <span style="font-family: 'Fredoka', sans-serif; font-size: 21px; font-weight: 600">Lembaran kerja</span>
+      <span style="color: #5B5880; line-height: 1.5">Latihan untuk murid, dengan salinan guru beserta skema.</span>
+    </a>
+    <a href="JanaAsas.dc.html" style="flex: 1 1 220px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 24px; text-decoration: none; color: #1E1B4B; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 2px 0 #E2DCF7">
+      <span style="width: 56px; height: 56px; border-radius: 20px; background: #FDDCCB; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+      <span style="font-family: 'Fredoka', sans-serif; font-size: 21px; font-weight: 600">Bahan mengajar</span>
+      <span style="color: #5B5880; line-height: 1.5">Petikan, kad imbasan, nota dan aktiviti untuk sesi PdP.</span>
+    </a>
+    <a href="JanaAsas.dc.html" style="flex: 1 1 220px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 24px; text-decoration: none; color: #1E1B4B; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 2px 0 #E2DCF7">
+      <span style="width: 56px; height: 56px; border-radius: 20px; background: #CDEFE2; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg></span>
+      <span style="font-family: 'Fredoka', sans-serif; font-size: 21px; font-weight: 600">Modul latihan</span>
+      <span style="color: #5B5880; line-height: 1.5">Himpunan latihan untuk satu tema atau lebih, siap dengan kulit.</span>
+    </a>
+    <a href="JanaAsas.dc.html" style="flex: 1 1 220px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 24px; text-decoration: none; color: #1E1B4B; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 2px 0 #E2DCF7">
+      <span style="width: 56px; height: 56px; border-radius: 20px; background: #E2DCF7; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span>
+      <span style="font-family: 'Fredoka', sans-serif; font-size: 21px; font-weight: 600">Soalan pentaksiran</span>
+      <span style="color: #5B5880; line-height: 1.5">Soalan mengikut TP1 hingga TP6, dengan skema pemarkahan.</span>
+    </a>
+  </div>
+</div>
+
+<!-- TERKINI -->
+<div style="max-width: 1160px; margin: 0 auto; padding: 48px 24px 0">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-bottom: 20px">
+    <h2 style="margin: 0; font-size: 28px; font-weight: 600">Terkini</h2>
+    <a href="Pustaka.dc.html" style="font-weight: 800; text-decoration: none">Lihat semua di Pustaka</a>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 20px">
+    <a href="Pratonton.dc.html" style="flex: 1 1 300px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 18px; display: flex; gap: 18px; align-items: center; text-decoration: none; color: #1E1B4B">
+      <span style="width: 84px; height: 108px; border-radius: 12px; background: #FFF8E1; border: 2px solid #F1E4B5; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0"><span style="height: 6px; width: 70%; background: #E8D48A; border-radius: 4px"></span><span style="height: 4px; background: #F1E4B5; border-radius: 4px"></span><span style="height: 4px; background: #F1E4B5; border-radius: 4px"></span><span style="height: 4px; width: 60%; background: #F1E4B5; border-radius: 4px"></span></span>
+      <span style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+        <span style="font-size: 12px; font-weight: 800; color: #9A6B00; letter-spacing: .05em">LEMBARAN KERJA</span>
+        <span style="font-family: 'Fredoka', sans-serif; font-size: 19px; font-weight: 600">Suku Kata KV · Tahun 1</span>
+        <span style="color: #5B5880; font-size: 14px">Kekeluargaan · 2 jam lalu</span>
+      </span>
+    </a>
+    <a href="Pratonton.dc.html" style="flex: 1 1 300px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 18px; display: flex; gap: 18px; align-items: center; text-decoration: none; color: #1E1B4B">
+      <span style="width: 84px; height: 108px; border-radius: 12px; background: #FFF1EA; border: 2px solid #F8D2BF; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0"><span style="height: 6px; width: 70%; background: #F2AE8C; border-radius: 4px"></span><span style="height: 4px; background: #F8D2BF; border-radius: 4px"></span><span style="height: 4px; background: #F8D2BF; border-radius: 4px"></span><span style="height: 4px; width: 60%; background: #F8D2BF; border-radius: 4px"></span></span>
+      <span style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+        <span style="font-size: 12px; font-weight: 800; color: #A8461A; letter-spacing: .05em">BAHAN MENGAJAR</span>
+        <span style="font-family: 'Fredoka', sans-serif; font-size: 19px; font-weight: 600">Pantun Perpaduan · Tahun 3</span>
+        <span style="color: #5B5880; font-size: 14px">Perpaduan · semalam</span>
+      </span>
+    </a>
+    <a href="Pratonton.dc.html" style="flex: 1 1 300px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 18px; display: flex; gap: 18px; align-items: center; text-decoration: none; color: #1E1B4B">
+      <span style="width: 84px; height: 108px; border-radius: 12px; background: #F1EEFC; border: 2px solid #DAD3F6; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0"><span style="height: 6px; width: 70%; background: #B7ACEE; border-radius: 4px"></span><span style="height: 4px; background: #DAD3F6; border-radius: 4px"></span><span style="height: 4px; background: #DAD3F6; border-radius: 4px"></span><span style="height: 4px; width: 60%; background: #DAD3F6; border-radius: 4px"></span></span>
+      <span style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+        <span style="font-size: 12px; font-weight: 800; color: #3B32C8; letter-spacing: .05em">SOALAN PENTAKSIRAN</span>
+        <span style="font-family: 'Fredoka', sans-serif; font-size: 19px; font-weight: 600">Imbuhan meN- · Tahun 3</span>
+        <span style="color: #5B5880; font-size: 14px">Keselamatan · 3 hari lalu</span>
+      </span>
+    </a>
+  </div>
+  <a href="JanaPilihan.dc.html" style="display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; font-weight: 800; text-decoration: none">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+    Jana lagi dengan tetapan sama
+  </a>
+</div>
+
+<!-- FOOTER -->
+<div style="position: relative; margin-top: 80px; background: #FFFFFF; padding: 72px 24px 40px">
+  <svg aria-hidden="true" viewBox="0 0 1440 90" preserveAspectRatio="none" style="position: absolute; left: 0; top: -60px; width: 100%; height: 90px"><path d="M0 60 Q 60 10 140 40 Q 200 0 280 35 Q 360 -5 440 40 Q 520 5 600 38 Q 690 0 770 40 Q 850 5 930 38 Q 1010 0 1090 40 Q 1170 5 1250 38 Q 1340 0 1440 40 L1440 90 L0 90 Z" fill="#FFFFFF"/></svg>
+  <div style="max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: center">
+    <span style="font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 20px">Bahan Cikgu</span>
+    <span style="color: #5B5880; font-size: 14px; line-height: 1.5; max-width: 620px">Rujukan: Dokumen Standard Kurikulum dan Pentaksiran (DSKP) KSSR Semakan 2017, Bahagian Pembangunan Kurikulum, Kementerian Pendidikan Malaysia.</span>
+  </div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1480}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
