@@ -32,6 +32,14 @@ const meta: MetaCetak = {
 }
 const lukis = (s: Salinan, m = meta) => renderToStaticMarkup(<AliranUkur item={binaAliran(dok, m, s)} tahun={1} />)
 
+describe('kelas CSS', () => {
+  it('kelas luar blok tidak berkongsi nama dengan kelas isi, supaya bingkai dan susun atur tidak berganda', () => {
+    const html = lukis('guru')
+    expect(html.match(/class="bk-petikan"/g)).toHaveLength(1)
+    for (const j of JENIS_BLOK) expect(html, j).not.toContain(`class="bk bk-${j}"`)
+  })
+})
+
 describe('salinan murid dan guru', () => {
   it('murid tidak pernah melihat jawapan, skrip atau tag SP', () => {
     const html = lukis('murid')

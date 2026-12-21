@@ -7,7 +7,7 @@ import { api, mesejRalat } from '../lib/api.ts'
 import { useSenarai } from '../lib/kueri.ts'
 import { sapaan } from '../lib/masa.ts'
 import { dariPermintaan, keQuery, ubah, wizardAwal } from '../lib/wizard.ts'
-import { Awan, Bintang } from '../komponen/Hiasan.tsx'
+import { Awan } from '../komponen/Hiasan.tsx'
 import { Ikon } from '../komponen/Ikon.tsx'
 import { KadDokumen, KadJenisCepat, TulangKad } from '../komponen/KadDokumen.tsx'
 import { Maskot, RalatAiman, Tip } from '../komponen/Maskot.tsx'
@@ -35,7 +35,6 @@ function Hero() {
   return (
     <>
       <Awan gaya={{ top: 50, left: '2%', opacity: 0.18 }} />
-      <Bintang gaya={{ top: 230, left: '13%' }} saiz={20} warna="#F7A47C" />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'center', justifyContent: 'space-between', marginTop: 40 }}>
         <div style={{ flex: '1 1 480px', minWidth: 0 }}>
           <p className="eyebrow">{sapaan(new Date().getHours())}</p>

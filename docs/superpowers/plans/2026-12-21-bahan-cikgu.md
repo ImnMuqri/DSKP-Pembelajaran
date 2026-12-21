@@ -42,4 +42,4 @@
 - [x] 5. Worker: job queue, prompts, writers, checkers, answer verification
 - [x] 6. Rendering: PDF, DOCX, storage
 - [x] 7. Web: all screens, offline queue, phone layout
-- [ ] 8. End-to-end run in a browser against the real stack, compared with the design
+- [x] 8. End-to-end run in a browser against the real stack, compared with the design

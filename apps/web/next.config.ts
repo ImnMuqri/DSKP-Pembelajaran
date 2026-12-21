@@ -7,6 +7,8 @@ const config: NextConfig = {
   images: { unoptimized: true },
   transpilePackages: ['@bahan/kongsi', '@bahan/blok'],
   reactStrictMode: true,
+  // Lencana pembangunan menutup bar blok pada telefon.
+  devIndicators: false,
 }
 
 export default config

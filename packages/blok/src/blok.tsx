@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { HURUF, TANDA_KOSONG, pecahSukuKata, ralatBlok, type Blok, type BlokIkut, type JenisBlok, type Salinan } from '@bahan/kongsi'
 import { gabungSusun } from './jawapan.ts'
@@ -288,7 +290,7 @@ export function BlokPaparan({ blok, salinan, no, baris, onUbah }: PropsBlokPapar
   const ralat = onUbah ? ralatBlok(blok) : []
   return (
     <KonteksSunting.Provider value={ubah ?? null}>
-      <div className={`bk bk-${blok.jenis}`}>
+      <div className={`bk bk-j-${blok.jenis}`}>
         {no !== undefined && <span className="bk-no">{no}.</span>}
         <div className="bk-isi"><K b={blok} guru={guru} baris={baris} /></div>
         {(blok.markah || guru) && (

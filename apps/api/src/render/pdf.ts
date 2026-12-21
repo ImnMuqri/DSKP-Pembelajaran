@@ -25,9 +25,21 @@ const dokumenHtml = (badan: ReactNode) =>
 /** Satu pelayar dikongsi oleh semua eksport dalam proses pekerja. */
 export class PemaparPdf {
   private pelayar: Promise<Browser> | null = null
-  private dapat() {
+  private async dapat(): Promise<Browser> {
+    const sedia = this.pelayar
+    if (sedia) {
+      const p = await sedia.catch(() => null)
+      if (p?.isConnected()) return p
+      if (this.pelayar === sedia) this.pelayar = null
+    }
     this.pelayar ??= chromium.launch({ args: ['--font-render-hinting=none'] })
     return this.pelayar
+  }
+
+  /** Pelayar yang gagal mungkin rosak walaupun masih bersambung ("Target crashed"). Cubaan seterusnya membuka yang baharu. */
+  private async buang(rosak: Browser) {
+    if (this.pelayar && (await this.pelayar.catch(() => null)) === rosak) this.pelayar = null
+    await rosak.close().catch(() => {})
   }
 
   async render(dok: Dokumen, meta: MetaCetak, salinan: Salinan): Promise<{ pdf: Buffer; halaman: number }> {
@@ -50,8 +62,11 @@ export class PemaparPdf {
       await page.evaluate(() => document.fonts.ready)
       const pdf = await page.pdf({ format: 'A4', printBackground: true, margin: { top: '0', right: '0', bottom: '0', left: '0' }, preferCSSPageSize: true })
       return { pdf: Buffer.from(pdf), halaman: hal.length }
+    } catch (e) {
+      await this.buang(pelayar)
+      throw e
     } finally {
-      await konteks.close()
+      await konteks.close().catch(() => {})
     }
   }
 

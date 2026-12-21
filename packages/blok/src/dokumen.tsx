@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
 import type { CSSProperties, ReactNode } from 'react'
 import {
   KEMAHIRAN, adalahSoalan, profilTahun, rujukanCetak,

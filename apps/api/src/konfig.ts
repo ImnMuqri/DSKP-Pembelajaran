@@ -21,7 +21,9 @@ export interface Konfig {
   serentak: { jana: number; eksport: number }
 }
 
-export function bacaKonfig(env: NodeJS.ProcessEnv = process.env): Konfig {
+export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfig {
+  // Nilai kosong dalam .env bermaksud "tidak ditetapkan".
+  const env: Record<string, string | undefined> = Object.fromEntries(Object.entries(persekitaran).filter(([, v]) => v !== ''))
   const produksi = env.NODE_ENV === 'production'
   const nombor = (k: string, lalai: number) => {
     const n = Number(env[k] ?? lalai)

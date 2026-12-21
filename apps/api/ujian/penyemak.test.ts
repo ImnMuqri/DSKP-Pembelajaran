@@ -58,6 +58,13 @@ describe('penyemak bahasa', () => {
     expect(teks).toContain('xyzq')
   })
 
+  it('huruf besar dituntut pada ayat sahaja, bukan pada perkataan atau pilihan', () => {
+    const huruf = (b: Blok) => mesej(b).filter((x) => x.mesej.includes('huruf besar'))
+    expect(huruf(blok({ jenis: 'susun', unit: 'perkataan', item: ['memasak', 'nasi', 'Ibu'], jawapan: ['Ibu', 'memasak', 'nasi'] }))).toEqual([])
+    expect(huruf(blok({ jenis: 'objektif', soalan: 'Apakah ini?', pilihan: ['meja', 'buku', 'bola', 'rumah'], jawapan: 'A' }))).toEqual([])
+    expect(huruf(blok({ jenis: 'objektif', soalan: 'apakah ini?', pilihan: ['meja', 'buku', 'bola', 'rumah'], jawapan: 'A' }))).toHaveLength(1)
+  })
+
   it('ralat dalaman blok kekal ralat', () => {
     const m = mesej(blok({ jenis: 'objektif', soalan: 'Siapa?', pilihan: ['Ibu', 'ibu', 'Ayah', 'Adik'], jawapan: 'A' }))
     expect(m.some((x) => x.tahap === 'ralat' && x.mesej.includes('berbeza'))).toBe(true)

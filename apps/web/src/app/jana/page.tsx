@@ -1,10 +1,11 @@
 'use client'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { LABEL_JENIS, kosKuota } from '@bahan/kongsi'
 import { RalatApi, api, mesejRalat } from '../../lib/api.ts'
+import { useQueryKeadaan } from '../../lib/guna-query.ts'
 import { useKurikulum } from '../../lib/kueri.ts'
 import {
   LANGKAH, binaPermintaan, bolehTerus, dariQuery, keQuery, langkahTerjauh, selaras, ubah as ubahWizard, wizardAwal,
@@ -23,15 +24,10 @@ const selepas = (l: Langkah) => LANGKAH[Math.min(LANGKAH.length - 1, LANGKAH.ind
 
 function useWizard() {
   const saya = useSesi()
-  const q = useSearchParams()
-  const router = useRouter()
+  const [q, tukarQuery] = useQueryKeadaan('/jana/')
   const baharu = !q.has('langkah')
   const w = useMemo<Wizard>(() => (baharu ? wizardAwal(saya.tahun) : dariQuery(q)), [q, baharu, saya.tahun])
-  const tukar = (x: Wizard, tolak = false) => {
-    const url = `/jana/?${keQuery(x)}`
-    if (tolak) router.push(url)
-    else router.replace(url, { scroll: false })
-  }
+  const tukar = (x: Wizard, tolak = false) => tukarQuery(keQuery(x), tolak)
   const sampai = langkahTerjauh(w)
   // Langkah dalam URL mungkin melangkau pilihan yang belum dibuat.
   const langkah: Langkah = LANGKAH.indexOf(w.langkah) <= LANGKAH.indexOf(sampai) ? w.langkah : sampai

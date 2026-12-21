@@ -172,7 +172,8 @@ export function semakBlok(b: Blok, tahun: number, kamus: Kamus): Masalah[] {
       if (salahMeN(w)) meN.add(w)
       else if (!dalamKamus(kamus, w)) tidakDikenal.add(w.toLowerCase())
     }
-    if (/^[\p{Ll}]/u.test(ayat) && b.jenis !== 'kad_imbasan' && b.jenis !== 'jadual' && b.jenis !== 'pecah_suku_kata') amaran(`Ayat mesti bermula dengan huruf besar: "${ayat.slice(0, 40)}".`)
+    // Perkataan tunggal, pilihan jawapan dan kepingan susun bukan ayat.
+    if (/^\p{Ll}/u.test(ayat) && /[.!?]$/.test(ayat) && perkataan(ayat).length > 1) amaran(`Ayat mesti bermula dengan huruf besar: "${ayat.slice(0, 40)}".`)
     for (const nama of KATA_NAMA_KHAS) if (new RegExp(`\\b${nama}\\b`).test(ayat)) amaran(`"${nama}" ialah kata nama khas dan perlu huruf besar.`)
   }
   if (meN.size) amaran(`Bentuk imbuhan meN- tidak betul: ${[...meN].join(', ')}.`)

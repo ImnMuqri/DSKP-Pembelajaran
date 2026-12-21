@@ -61,7 +61,7 @@ button:disabled { cursor: not-allowed; }
 .kaki .rujukan { max-width: 620px; color: var(--kelabu); font-size: 14px; }
 
 /* ---------- Layout ---------- */
-.isi { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+.isi { max-width: 1208px; margin: 0 auto; padding: 0 24px; }
 .isi-sempit { max-width: 920px; }
 .seksyen { margin-top: 40px; }
 .seksyen-kepala { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -263,7 +263,7 @@ button:disabled { cursor: not-allowed; }
 .bar-blok { position: absolute; right: 0; top: 0; transform: translateY(-115%); z-index: 20; display: flex; align-items: center; gap: 2px; background: var(--dakwat); border-radius: 999px; padding: 4px; font-family: var(--badan); box-shadow: 0 8px 20px rgba(30, 27, 75, .25); }
 .bar-blok button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: none; color: #fff; display: flex; align-items: center; justify-content: center; }
 .bar-blok button:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
-.bar-blok button[aria-pressed=true], .bar-blok .aktif { background: var(--kuning); color: var(--dakwat); }
+.bar-blok button[aria-pressed=true], .bar-blok button.aktif, .bar-blok button.aktif:hover:not(:disabled), .bar-blok button[aria-pressed=true]:hover:not(:disabled) { background: var(--kuning); color: var(--dakwat); }
 .bar-blok button:disabled { opacity: .35; }
 .panel-jana { position: absolute; right: 0; top: 0; transform: translateY(-115%) translateY(-52px); z-index: 21; width: min(420px, 90vw); background: #fff; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(30, 27, 75, .22); font-family: var(--badan); font-size: 15px; cursor: default; }
 .panel-jana .cip { padding: 6px 14px; font-size: 14px; }
