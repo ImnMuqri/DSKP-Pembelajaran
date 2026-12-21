@@ -14,7 +14,7 @@
     "dev:pekerja": "npm run dev:pekerja -w apps/api",
     "dev:web": "npm run dev -w apps/web",
     "migrasi": "npm run migrasi -w apps/api",
-    "kurikulum:import": "npm run kurikulum:import -w apps/api",
+    "kurikulum:import": "npm run kurikulum:import -w apps/api --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w apps/web"

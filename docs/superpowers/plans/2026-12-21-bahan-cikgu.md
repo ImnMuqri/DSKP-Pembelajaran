@@ -38,7 +38,7 @@
 - [x] 1. Curriculum data from the DSKP, checked against the PDFs
 - [x] 2. `kongsi`: schemas, rules, validation, pagination, titles
 - [x] 3. `blok`: components for 17 block types in pupil, teacher and edit views
-- [ ] 4. API: database, auth, profile, curriculum, documents, quota, feedback, admin
+- [x] 4. API: database, auth, profile, curriculum, documents, quota, feedback, admin
 - [ ] 5. Worker: job queue, prompts, writers, checkers, answer verification
 - [ ] 6. Rendering: PDF, DOCX, storage
 - [ ] 7. Web: all screens, offline queue, phone layout

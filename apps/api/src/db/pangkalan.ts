@@ -1,0 +1,51 @@
+import mysql, { type Pool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise'
+
+export type Sambungan = Pool | PoolConnection
+export type Baris = RowDataPacket & Record<string, any>
+
+/** Pangkalan tempatan (Docker) tanpa TLS memerlukan kunci awam pelayan; hanya dibenarkan untuk alamat loopback. */
+export const loopback = (url: string) => ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname)
+
+export function bukaPangkalan(url: string): Pool {
+  return mysql.createPool({
+    uri: url,
+    allowPublicKeyRetrieval: loopback(url),
+    connectionLimit: 10,
+    // Tarikh disimpan dan dibaca dalam UTC; JSON dipulangkan sebagai objek.
+    timezone: 'Z',
+    dateStrings: ['DATE'],
+    supportBigNumbers: true,
+    multipleStatements: false,
+  })
+}
+
+export async function pilih<T = Baris>(db: Sambungan, sql: string, nilai: unknown[] = []): Promise<T[]> {
+  const [baris] = await db.query<RowDataPacket[]>(sql, nilai)
+  return baris as T[]
+}
+export async function satu<T = Baris>(db: Sambungan, sql: string, nilai: unknown[] = []): Promise<T | undefined> {
+  return (await pilih<T>(db, sql, nilai))[0]
+}
+export async function laksana(db: Sambungan, sql: string, nilai: unknown[] = []): Promise<ResultSetHeader> {
+  const [h] = await db.query<ResultSetHeader>(sql, nilai)
+  return h
+}
+
+/** Jalankan fn dalam satu transaksi. Ralat membatalkan semuanya. */
+export async function transaksi<T>(pool: Pool, fn: (c: PoolConnection) => Promise<T>): Promise<T> {
+  const c = await pool.getConnection()
+  try {
+    await c.beginTransaction()
+    const hasil = await fn(c)
+    await c.commit()
+    return hasil
+  } catch (e) {
+    await c.rollback().catch(() => {})
+    throw e
+  } finally {
+    c.release()
+  }
+}
+
+/** mysql2 memulangkan lajur JSON sebagai objek, tetapi sesetengah pemacu memberi rentetan. */
+export const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T
