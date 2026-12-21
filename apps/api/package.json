@@ -1,0 +1,17 @@
+{ "name": "@bahan/api", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/pelayan.ts",
+    "dev:pekerja": "tsx watch --env-file-if-exists=.env src/pekerja.ts",
+    "start": "tsx --env-file-if-exists=.env src/pelayan.ts",
+    "start:pekerja": "tsx --env-file-if-exists=.env src/pekerja.ts",
+    "migrasi": "tsx --env-file-if-exists=.env src/skrip/migrasi.ts",
+    "kurikulum:import": "tsx --env-file-if-exists=.env src/skrip/import-kurikulum.ts",
+    "jadi-admin": "tsx --env-file-if-exists=.env src/skrip/jadi-admin.ts",
+    "set-ujian": "tsx --env-file-if-exists=.env src/skrip/set-ujian.ts",
+    "typecheck": "tsc -p .", "test": "vitest run" },
+  "dependencies": {
+    "@bahan/kongsi": "*", "@bahan/blok": "*",
+    "@anthropic-ai/sdk": "^1.23.0", "@aws-sdk/client-s3": "^3.1194.0", "@aws-sdk/s3-request-presigner": "^3.1194.0",
+    "@fastify/cookie": "^11.1.6", "@fastify/cors": "^11.4.3", "@fontsource/andika": "^5.3.1",
+    "docx": "^9.18.0", "fastify": "^5.12.10", "mysql2": "^3.27.0", "playwright": "^1.66.1",
+    "react": "^19.3.1", "react-dom": "^19.3.1", "tsx": "^4.23.16", "zod": "^4.6.7" } }

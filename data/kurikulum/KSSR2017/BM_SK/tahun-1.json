@@ -1,0 +1,558 @@
+{
+  "versi": "KSSR2017",
+  "subjek": "BM_SK",
+  "tahun": 1,
+  "sumber": [
+    "DSKP KSSR (Semakan 2017) Bahasa Melayu Sekolah Kebangsaan Tahun 1, Bahagian Pembangunan Kurikulum, KPM",
+    "Dokumen Penjajaran Kurikulum 2.0 Bahasa Melayu Sekolah Kebangsaan Tahun 1 (tanda KAK)"
+  ],
+  "nota": "Pautan tema ke SP ialah draf dan belum disemak oleh guru.",
+  "sk": [
+    {
+      "kod": "1.1",
+      "tajuk": "Mendengar dan memberikan respons",
+      "kemahiran": 1,
+      "sp": [
+        {
+          "kod": "1.1.1",
+          "pernyataan": "Mengajuk, dan menyebut perkataan, frasa dan ayat yang mengandungi pelbagai bunyi",
+          "butiran": [
+            "vokal",
+            "konsonan",
+            "diftong",
+            "vokal berganding",
+            "digraf",
+            "konsonan bergabung"
+          ],
+          "kak": true
+        },
+        {
+          "kod": "1.1.2",
+          "pernyataan": "Mendengar, memahami, dan memberikan respons terhadap",
+          "butiran": [
+            "soalan",
+            "suruhan",
+            "pesanan"
+          ],
+          "kak": true
+        }
+      ]
+    },
+    {
+      "kod": "1.2",
+      "tajuk": "Bertutur untuk menyampaikan maklumat dan idea bagi pelbagai tujuan",
+      "kemahiran": 1,
+      "sp": [
+        {
+          "kod": "1.2.1",
+          "pernyataan": "Bertutur dengan sebutan yang betul dan intonasi secara bertatasusila",
+          "butiran": [],
+          "kak": true
+        },
+        {
+          "kod": "1.2.2",
+          "pernyataan": "Menyampaikan maklumat daripada bahan",
+          "butiran": [],
+          "kak": true
+        }
+      ]
+    },
+    {
+      "kod": "2.1",
+      "tajuk": "Asas membaca dan memahami",
+      "kemahiran": 2,
+      "sp": [
+        {
+          "kod": "2.1.1",
+          "pernyataan": "Membaca dengan sebutan yang betul",
+          "butiran": [
+            "vokal",
+            "konsonan",
+            "suku kata",
+            "frasa",
+            "perkataan",
+            "ayat"
+          ],
+          "kak": true
+        },
+        {
+          "kod": "2.1.2",
+          "pernyataan": "Membaca dengan sebutan yang betul, intonasi yang sesuai, dan memahami",
+          "butiran": [
+            "perkataan dua suku kata dan tiga suku kata",
+            "frasa",
+            "ayat"
+          ],
+          "kak": true
+        }
+      ]
+    },
+    {
+      "kod": "2.2",
+      "tajuk": "Membaca, memahami, dan menaakul bahan grafik dan bukan grafik",
+      "kemahiran": 2,
+      "sp": [
+        {
+          "kod": "2.2.1",
+          "pernyataan": "Membaca, memahami, dan menaakul bahan untuk mendapatkan",
+          "butiran": [
+            "kosa kata",
+            "idea tersurat",
+            "idea tersirat"
+          ],
+          "kak": true
+        }
+      ]
+    },
+    {
+      "kod": "2.3",
+      "tajuk": "Membaca dan mengapresiasi karya sastera dan bukan sastera",
+      "kemahiran": 2,
+      "sp": [
+        {
+          "kod": "2.3.1",
+          "pernyataan": "Membaca dan mengenal pasti kandungan teks bahan sastera dan bukan sastera",
+          "butiran": [
+            "cerita",
+            "pantun",
+            "lagu kanak-kanak"
+          ],
+          "kak": false
+        },
+        {
+          "kod": "2.3.2",
+          "pernyataan": "Membaca, memahami, dan mempersembahkan karya sastera",
+          "butiran": [],
+          "kak": false
+        }
+      ]
+    },
+    {
+      "kod": "3.1",
+      "tajuk": "Asas menulis",
+      "kemahiran": 3,
+      "sp": [
+        {
+          "kod": "3.1.1",
+          "pernyataan": "Menulis secara mekanis",
+          "butiran": [
+            "huruf",
+            "suku kata",
+            "perkataan",
+            "frasa",
+            "ayat"
+          ],
+          "kak": true
+        }
+      ]
+    },
+    {
+      "kod": "3.2",
+      "tajuk": "Menulis perkataan, frasa, dan ayat yang bermakna",
+      "kemahiran": 3,
+      "sp": [
+        {
+          "kod": "3.2.1",
+          "pernyataan": "Membina dan menulis",
+          "butiran": [
+            "perkataan",
+            "frasa",
+            "ayat"
+          ],
+          "kak": true
+        },
+        {
+          "kod": "3.2.2",
+          "pernyataan": "Membina dan menulis jawapan pemahaman berdasarkan soalan",
+          "butiran": [
+            "bertumpu",
+            "bercapah"
+          ],
+          "kak": true
+        },
+        {
+          "kod": "3.2.3",
+          "pernyataan": "Mencatat maklumat tentang sesuatu perkara",
+          "butiran": [],
+          "kak": false
+        },
+        {
+          "kod": "3.2.4",
+          "pernyataan": "Menulis sesuatu yang diimlakkan",
+          "butiran": [
+            "perkataan",
+            "frasa",
+            "ayat"
+          ],
+          "kak": true
+        }
+      ]
+    },
+    {
+      "kod": "3.3",
+      "tajuk": "Menghasilkan penulisan",
+      "kemahiran": 3,
+      "sp": [
+        {
+          "kod": "3.3.1",
+          "pernyataan": "Menghasilkan penulisan naratif dan bukan naratif secara",
+          "butiran": [
+            "terkawal"
+          ],
+          "kak": true
+        },
+        {
+          "kod": "3.3.2",
+          "pernyataan": "Mengedit dan memurnikan hasil penulisan daripada aspek",
+          "butiran": [
+            "ejaan",
+            "tanda baca"
+          ],
+          "kak": true
+        }
+      ]
+    },
+    {
+      "kod": "4.1",
+      "tajuk": "Mengaplikasikan unsur keindahan dan kesantunan bahasa dalam bahan sastera",
+      "kemahiran": 4,
+      "sp": [
+        {
+          "kod": "4.1.1",
+          "pernyataan": "Bercerita dan menuturkan dialog yang mengandungi gaya bahasa yang indah",
+          "butiran": [
+            "simpulan bahasa"
+          ],
+          "kak": false,
+          "catatan": "Dicetak sebagai 4.4.1 dalam DSKP Tahun 1; dibetulkan kepada 4.1.1 kerana berada di bawah SK 4.1."
+        }
+      ]
+    },
+    {
+      "kod": "4.2",
+      "tajuk": "Menghayati keindahan dan kesantunan bahasa dalam bahan sastera",
+      "kemahiran": 4,
+      "sp": [
+        {
+          "kod": "4.2.1",
+          "pernyataan": "Melafazkan pantun dengan intonasi yang betul",
+          "butiran": [
+            "pantun dua kerat",
+            "pantun empat kerat"
+          ],
+          "kak": false
+        },
+        {
+          "kod": "4.2.2",
+          "pernyataan": "Menyanyikan lagu dengan sebutan dan intonasi yang betul",
+          "butiran": [
+            "lagu kanak-kanak",
+            "lagu rakyat"
+          ],
+          "kak": false
+        }
+      ]
+    },
+    {
+      "kod": "4.3",
+      "tajuk": "Menghasilkan bahan sastera dengan menyerapkan keindahan dan kesantunan bahasa serta mempersembahkannya secara kreatif",
+      "kemahiran": 4,
+      "sp": [
+        {
+          "kod": "4.3.1",
+          "pernyataan": "Mencipta puisi secara terkawal dan mempersembahkan",
+          "butiran": [
+            "pantun dua kerat",
+            "pantun empat kerat",
+            "syair - irama Selendang Delima"
+          ],
+          "kak": false
+        }
+      ]
+    },
+    {
+      "kod": "5.1",
+      "tajuk": "Memahami fungsi dan menggunakan golongan kata mengikut konteks",
+      "kemahiran": 5,
+      "sp": [
+        {
+          "kod": "5.1.1",
+          "pernyataan": "Memahami dan mengenal pasti penggunaan golongan kata mengikut konteks",
+          "butiran": [
+            "kata nama am",
+            "kata nama khas",
+            "kata ganti nama",
+            "penjodoh bilangan"
+          ],
+          "kak": false
+        },
+        {
+          "kod": "5.1.2",
+          "pernyataan": "Memahami, mengenal pasti, dan menggunakan kata kerja mengikut konteks",
+          "butiran": [
+            "kata kerja transitif",
+            "kata kerja pasif"
+          ],
+          "kak": false
+        },
+        {
+          "kod": "5.1.3",
+          "pernyataan": "Memahami, mengenal pasti dan menggunakan kata adjektif mengikut konteks",
+          "butiran": [],
+          "kak": false
+        },
+        {
+          "kod": "5.1.4",
+          "pernyataan": "Memahami, mengenal pasti dan menggunakan kata tugas mengikut konteks",
+          "butiran": [
+            "kata hubung gabungan",
+            "kata perintah",
+            "kata seru",
+            "kata sendi nama",
+            "kata arah",
+            "kata tanya"
+          ],
+          "kak": false
+        }
+      ]
+    },
+    {
+      "kod": "5.2",
+      "tajuk": "Memahami dan menggunakan pembentukan kata mengikut konteks",
+      "kemahiran": 5,
+      "sp": [
+        {
+          "kod": "5.2.1",
+          "pernyataan": "Memahami, mengenal pasti dan menggunakan kata terbitan mengikut konteks",
+          "butiran": [
+            "kata berimbuhan awalan",
+            "kata berimbuhan akhiran"
+          ],
+          "kak": false
+        },
+        {
+          "kod": "5.2.2",
+          "pernyataan": "Memahami, mengenal pasti dan menggunakan kata majmuk mengikut konteks",
+          "butiran": [
+            "kata majmuk rangkai kata bebas"
+          ],
+          "kak": false
+        },
+        {
+          "kod": "5.2.3",
+          "pernyataan": "Memahami, mengenal pasti dan menggunakan kata ganda mengikut konteks",
+          "butiran": [
+            "kata ganda"
+          ],
+          "kak": false
+        }
+      ]
+    },
+    {
+      "kod": "5.3",
+      "tajuk": "Memahami dan membina ayat mengikut konteks",
+      "kemahiran": 5,
+      "sp": [
+        {
+          "kod": "5.3.1",
+          "pernyataan": "Memahami dan mengenal pasti jenis ayat mengikut konteks",
+          "butiran": [
+            "ayat penyata",
+            "ayat tanya dengan kata tanya",
+            "ayat perintah",
+            "ayat seruan"
+          ],
+          "kak": false
+        },
+        {
+          "kod": "5.3.2",
+          "pernyataan": "Memahami, mengenal pasti dan menggunakan bentuk ayat mengikut konteks",
+          "butiran": [
+            "ayat tunggal",
+            "ayat majmuk"
+          ],
+          "kak": false
+        }
+      ]
+    }
+  ],
+  "prestasi": {
+    "1": [
+      "Memberikan respons terhadap pelbagai soalan, suruhan, dan pesanan serta menyampaikan maklumat dengan sebutan dan intonasi yang betul secara bertatasusila pada tahap sangat terhad.",
+      "Memberikan respons terhadap pelbagai soalan, suruhan, dan pesanan serta menyampaikan maklumat dengan sebutan dan intonasi yang betul secara bertatasusila pada tahap terhad.",
+      "Memberikan respons terhadap pelbagai soalan, suruhan, dan pesanan serta menyampaikan maklumat dengan sebutan dan intonasi yang betul secara bertatasusila pada tahap memuaskan.",
+      "Memberikan respons terhadap pelbagai soalan, suruhan, dan pesanan serta menyampaikan maklumat dengan sebutan dan intonasi yang betul secara bertatasusila pada tahap kukuh.",
+      "Memberikan respons terhadap pelbagai soalan, suruhan, dan pesanan serta menyampaikan maklumat dengan sebutan dan intonasi yang betul secara bertatasusila pada tahap terperinci.",
+      "Memberikan respons terhadap pelbagai soalan, suruhan, dan pesanan serta menyampaikan maklumat dengan sebutan dan intonasi yang betul secara bertatasusila pada tahap sangat terperinci, konsisten, dan menjadi model teladan."
+    ],
+    "2": [
+      "Membaca, memahami, dan menaakul bahan, mengenal pasti kandungan teks bahan sastera dan bahan bukan sastera serta mempersembahkan karya sastera pada tahap sangat terhad.",
+      "Membaca, memahami, dan menaakul bahan, mengenal pasti kandungan teks bahan sastera dan bahan bukan sastera serta mempersembahkan karya sastera pada tahap terhad.",
+      "Membaca, memahami, dan menaakul bahan, mengenal pasti kandungan teks bahan sastera dan bahan bukan sastera serta mempersembahkan karya sastera pada tahap memuaskan.",
+      "Membaca, memahami, dan menaakul bahan, mengenal pasti kandungan teks bahan sastera dan bahan bukan sastera serta mempersembahkan karya sastera pada tahap kukuh.",
+      "Membaca, memahami, dan menaakul bahan, mengenal pasti kandungan teks bahan sastera dan bahan bukan sastera serta mempersembahkan karya sastera pada tahap terperinci.",
+      "Membaca, memahami, dan menaakul bahan, mengenal pasti kandungan teks bahan sastera dan bahan bukan sastera serta mempersembahkan karya sastera pada tahap sangat terperinci, konsisten, dan menjadi model teladan."
+    ],
+    "3": [
+      "Menulis secara mekanis, membina ayat, menulis jawapan pemahaman, mencatat maklumat, menulis secara imlak, menghasilkan penulisan naratif dan bukan naratif, mengedit serta memurnikan hasil penulisan daripada aspek ejaan dan tanda baca pada tahap sangat terhad.",
+      "Menulis secara mekanis, membina ayat, menulis jawapan pemahaman, mencatat maklumat, menulis secara imlak, menghasilkan penulisan naratif dan bukan naratif, mengedit serta memurnikan hasil penulisan daripada aspek ejaan dan tanda baca pada tahap terhad.",
+      "Menulis secara mekanis, membina ayat, menulis jawapan pemahaman, mencatat maklumat, menulis secara imlak, menghasilkan penulisan naratif dan bukan naratif, mengedit serta memurnikan hasil penulisan daripada aspek ejaan dan tanda baca pada tahap memuaskan.",
+      "Menulis secara mekanis, membina ayat, menulis jawapan pemahaman, mencatat maklumat, menulis secara imlak, menghasilkan penulisan naratif dan bukan naratif, mengedit serta memurnikan hasil penulisan daripada aspek ejaan dan tanda baca pada tahap kukuh.",
+      "Menulis secara mekanis, membina ayat, menulis jawapan pemahaman, mencatat maklumat, menulis secara imlak, menghasilkan penulisan naratif dan bukan naratif, mengedit serta memurnikan hasil penulisan daripada aspek ejaan dan tanda baca pada tahap terperinci.",
+      "Menulis secara mekanis, membina ayat, menulis jawapan pemahaman, mencatat maklumat, menulis secara imlak, menghasilkan penulisan naratif dan bukan naratif, mengedit serta memurnikan hasil penulisan daripada aspek ejaan dan tanda baca pada tahap sangat terperinci, konsisten, dan menjadi model teladan."
+    ]
+  },
+  "tema": [
+    {
+      "susunan": 1,
+      "nama": "Kekeluargaan",
+      "situasi": [
+        "makan malam bersama keluarga",
+        "menyambut hari lahir adik",
+        "balik ke kampung",
+        "membantu ibu bapa di rumah",
+        "menziarahi datuk dan nenek"
+      ],
+      "sp": [
+        "1.1.2",
+        "1.2.1",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "2.3.1",
+        "3.2.1",
+        "3.2.2",
+        "4.1.1",
+        "4.2.1",
+        "5.1.1",
+        "5.1.3",
+        "5.3.1"
+      ]
+    },
+    {
+      "susunan": 2,
+      "nama": "Kebersihan dan Kesihatan",
+      "situasi": [
+        "mencuci tangan sebelum makan",
+        "gotong-royong membersihkan kelas",
+        "memberus gigi",
+        "bersenam pada waktu pagi",
+        "memilih makanan berkhasiat"
+      ],
+      "sp": [
+        "1.1.2",
+        "1.2.2",
+        "2.1.1",
+        "2.1.2",
+        "2.2.1",
+        "3.2.1",
+        "3.2.3",
+        "3.3.1",
+        "4.2.2",
+        "5.1.2",
+        "5.1.4",
+        "5.2.1",
+        "5.3.1"
+      ]
+    },
+    {
+      "susunan": 3,
+      "nama": "Keselamatan",
+      "situasi": [
+        "melintas jalan dengan selamat",
+        "keselamatan di taman permainan",
+        "memakai topi keledar",
+        "latihan kebakaran di sekolah",
+        "berhati-hati di dapur"
+      ],
+      "sp": [
+        "1.1.2",
+        "1.2.1",
+        "2.1.2",
+        "2.2.1",
+        "2.3.1",
+        "3.2.2",
+        "3.2.4",
+        "3.3.2",
+        "4.3.1",
+        "5.1.4",
+        "5.2.1",
+        "5.3.1"
+      ]
+    },
+    {
+      "susunan": 4,
+      "nama": "Perpaduan",
+      "situasi": [
+        "bermain bersama rakan pelbagai kaum",
+        "majlis rumah terbuka",
+        "bekerjasama dalam kumpulan",
+        "Hari Kebangsaan di sekolah",
+        "membantu jiran"
+      ],
+      "sp": [
+        "1.2.1",
+        "1.2.2",
+        "2.1.2",
+        "2.2.1",
+        "2.3.2",
+        "3.2.1",
+        "3.3.1",
+        "4.1.1",
+        "4.2.1",
+        "5.1.1",
+        "5.3.2"
+      ]
+    },
+    {
+      "susunan": 5,
+      "nama": "Kebudayaan",
+      "situasi": [
+        "permainan tradisional seperti wau dan congkak",
+        "pakaian tradisional",
+        "makanan tradisional",
+        "tarian dan muzik tradisional",
+        "kraf tangan"
+      ],
+      "sp": [
+        "1.1.1",
+        "1.2.2",
+        "2.1.1",
+        "2.3.1",
+        "2.3.2",
+        "3.2.3",
+        "4.2.1",
+        "4.2.2",
+        "4.3.1",
+        "5.1.1",
+        "5.2.2",
+        "5.3.2"
+      ]
+    },
+    {
+      "susunan": 6,
+      "nama": "Alam Sekitar",
+      "situasi": [
+        "menanam pokok di halaman",
+        "haiwan di sekeliling kita",
+        "mengitar semula sampah",
+        "berkelah di tepi pantai",
+        "hujan dan cuaca"
+      ],
+      "sp": [
+        "1.1.1",
+        "1.2.1",
+        "2.1.1",
+        "2.2.1",
+        "3.2.1",
+        "3.3.1",
+        "4.2.2",
+        "4.3.1",
+        "5.1.1",
+        "5.1.3",
+        "5.2.3",
+        "5.3.2"
+      ]
+    }
+  ]
+}

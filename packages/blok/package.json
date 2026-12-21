@@ -1,0 +1,5 @@
+{ "name": "@bahan/blok", "version": "0.1.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run" },
+  "dependencies": { "@bahan/kongsi": "*" },
+  "peerDependencies": { "react": "^19", "react-dom": "^19" } }

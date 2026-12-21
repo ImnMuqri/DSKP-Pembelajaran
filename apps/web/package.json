@@ -1,0 +1,6 @@
+{ "name": "@bahan/web", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": { "dev": "next dev -p 3000", "build": "next build", "typecheck": "tsc -p .", "test": "vitest run" },
+  "dependencies": {
+    "@bahan/kongsi": "*", "@bahan/blok": "*",
+    "@fontsource/andika": "^5.3.1", "@fontsource/fredoka": "^5.3.1", "@fontsource/nunito": "^5.3.1",
+    "@tanstack/react-query": "^5.108.9", "next": "^16.5.3", "react": "^19.3.1", "react-dom": "^19.3.1", "zod": "^4.6.7" } }
