@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<title>Buat latihan (desktop)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F1FC}
+a{color:#3B32C8}a:hover{color:#2A2399}
+h1,h2,h3{font-family:'Fredoka',sans-serif}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; font-family: 'Nunito', sans-serif; color: #1E1B4B; background: #F4F1FC">
+<div style="position: relative; background: #3B32C8; padding: 24px 24px 84px; overflow: hidden"><svg aria-hidden="true" width="140" height="70" viewBox="0 0 140 70" style="position: absolute; top: 90px; right: 6%; opacity: .14"><circle cx="30" cy="45" r="25" fill="#fff"/><circle cx="65" cy="30" r="30" fill="#fff"/><circle cx="105" cy="45" r="25" fill="#fff"/><rect x="30" y="45" width="75" height="25" fill="#fff"/></svg><svg aria-hidden="true" width="140" height="70" viewBox="0 0 140 70" style="position: absolute; top: 160px; left: 3%; opacity: .1"><circle cx="30" cy="45" r="25" fill="#fff"/><circle cx="65" cy="30" r="30" fill="#fff"/><circle cx="105" cy="45" r="25" fill="#fff"/><rect x="30" y="45" width="75" height="25" fill="#fff"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" style="position: absolute; top: 210px; left: 48%"><path d="M12 2l2.4 7.2H22l-6 4.6 2.3 7.2L12 16.6 5.7 21l2.3-7.2-6-4.6h7.6z" fill="#FFC94A"/></svg><div style="max-width: 1160px; margin: 0 auto; background: #FFFFFF; border-radius: 999px; padding: 10px 12px 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; position: relative">
+    <a href="IbUtamaWeb.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1E1B4B"><span style="width: 36px; height: 36px; border-radius: 12px; background: #FFC94A; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h5"/></svg></span><span style="font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px">Bahan Cikgu</span></a>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><a href="IbUtamaWeb.dc.html" style="padding: 10px 18px; border-radius: 999px; color: #1E1B4B; font-weight: 700; text-decoration: none">Utama</a><a href="IbUtamaWeb.dc.html" style="padding: 10px 18px; border-radius: 999px; color: #1E1B4B; font-weight: 700; text-decoration: none">Latihan saya</a></div>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="background: #FFF0B8; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 14px">Percuma · 2 latihan lagi</span>
+      <button aria-label="Akaun" style="display: flex; align-items: center; gap: 10px; border: 0; background: #F4F1FC; border-radius: 999px; padding: 6px 14px 6px 6px; font: inherit; font-weight: 700; color: #1E1B4B; cursor: pointer"><span style="width: 32px; height: 32px; border-radius: 50%; background: #F7A47C; display: flex; align-items: center; justify-content: center; font-weight: 800">N</span>Puan Nadia</button>
+    </div>
+  </div>
+  <div style="max-width: 1160px; margin: 40px auto 0; position: relative"><h1 style="margin: 0; color: #FFFFFF; font-size: 42px; font-weight: 600">Buat latihan</h1><p style="margin: 8px 0 0; color: #D9D5FA; font-size: 18px">Satu skrin, satu minit.</p></div><svg aria-hidden="true" viewBox="0 0 1440 80" preserveAspectRatio="none" style="position: absolute; left: 0; bottom: -1px; width: 100%; height: 70px"><path d="M0 40 C 120 80, 240 0, 360 40 S 600 80, 720 40 S 960 0, 1080 40 S 1320 80, 1440 40 L1440 80 L0 80 Z" fill="#F4F1FC"/></svg></div>
+<div style="max-width: 1160px; width: 100%; margin: 0 auto; padding: 20px 24px 80px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+  <div style="flex: 999 1 600px; min-width: 0; background: #FFFFFF; border-radius: 32px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px"><div style="display: flex; flex-direction: column; gap: 10px"><div><h2 style="margin: 0; font-size: 20px; font-weight: 600">Untuk siapa?</h2><p style="margin: 4px 0 0; color: #5B5880; font-size: 14px">Latihan disesuaikan dengan {{ kidTahun }}.</p></div><div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ kids }}" as="c" hint-placeholder-count="2"><button onClick="{{ c.pick }}" aria-pressed="{{ c.pressed }}" style="{{ c.style }}"><span style="{{ c.dot }}">{{ c.initial }}</span>{{ c.name }}</button></sc-for></div></div><div style="display: flex; flex-direction: column; gap: 10px"><div><h2 style="margin: 0; font-size: 20px; font-weight: 600">Nak latih apa?</h2><p style="margin: 4px 0 0; color: #5B5880; font-size: 14px">Pilih satu.</p></div><div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{ topics }}" as="t" hint-placeholder-count="5">
+        <button onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="{{ t.style }}">
+          <span style="{{ t.art }}"><sc-if value="{{ t.is_suku }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="64" height="56" viewBox="0 0 64 60"><rect x="6" y="20" width="24" height="24" rx="6" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="2.5"/><rect x="34" y="20" width="24" height="24" rx="6" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="2.5"/><text x="18" y="37" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="13" fill="#3B32C8">ba</text><text x="46" y="37" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="13" fill="#3B32C8">ju</text></svg></sc-if><sc-if value="{{ t.is_baca }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="64" height="56" viewBox="0 0 64 60"><path d="M8 16h18a6 6 0 0 1 6 6v26a4 4 0 0 0-4-4H8z" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 16H38a6 6 0 0 0-6 6v26a4 4 0 0 1 4-4h20z" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 25h12M13 31h10M39 25h12M39 31h10" stroke="#F7A47C" stroke-width="2.5" stroke-linecap="round"/></svg></sc-if><sc-if value="{{ t.is_tulis }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="64" height="56" viewBox="0 0 64 60"><path d="M10 22h28M10 32h24M10 42h16" stroke="#1E1B4B" stroke-width="2.5" stroke-linecap="round"/><path d="M46 14l6 6-18 18-8 2 2-8z" fill="#FFC94A" stroke="#1E1B4B" stroke-width="2.5" stroke-linejoin="round"/></svg></sc-if><sc-if value="{{ t.is_tata }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="64" height="56" viewBox="0 0 64 60"><rect x="8" y="14" width="48" height="32" rx="10" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="2.5"/><text x="32" y="37" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="18" fill="#3B32C8">Aa</text><path d="M22 46l-4 8 10-8" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="2.5" stroke-linejoin="round"/></svg></sc-if><sc-if value="{{ t.is_pantun }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="64" height="56" viewBox="0 0 64 60"><path d="M12 18h22M12 26h18M12 34h22M12 42h16" stroke="#1E1B4B" stroke-width="2.5" stroke-linecap="round"/><path d="M48 14v24a6 6 0 1 1-4-5.6V18l10-3" fill="none" stroke="#3B32C8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></span>
+          <span style="font-family: 'Fredoka', sans-serif; font-size: 18px; font-weight: 600; line-height: 1.2">{{ t.label }}</span>
+          <span style="color: #5B5880; font-size: 13px; line-height: 1.35">{{ t.desc }}</span>
+          <sc-if value="{{ t.on }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; background: #3B32C8; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span></sc-if>
+        </button>
+      </sc-for>
+    </div></div><div style="display: flex; flex-direction: column; gap: 10px"><div><h2 style="margin: 0; font-size: 20px; font-weight: 600">Tema</h2><p style="margin: 4px 0 0; color: #5B5880; font-size: 14px">Pilihan. Perkataan dan cerita akan berkisar tema ini.</p></div><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ themes }}" as="t" hint-placeholder-count="6"><button onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div><div style="display: flex; flex-direction: column; gap: 10px"><div><h2 style="margin: 0; font-size: 20px; font-weight: 600">Berapa soalan?</h2></div><div style="display: flex; gap: 4px; background: #FFFFFF; border: 2px solid #E2DCF7; border-radius: 18px; padding: 4px"><sc-for list="{{ counts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.pressed }}" style="{{ o.style }}">{{ o.label }}</button></sc-for></div></div><div style="display: flex; flex-direction: column; gap: 10px"><div><h2 style="margin: 0; font-size: 20px; font-weight: 600">Tahap</h2></div><div style="display: flex; gap: 4px; background: #FFFFFF; border: 2px solid #E2DCF7; border-radius: 18px; padding: 4px"><sc-for list="{{ levels }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.pressed }}" style="{{ o.style }}">{{ o.label }}</button></sc-for></div></div><div style="display: flex; flex-direction: column; gap: 8px"><label for="nota" style="font-family: 'Fredoka', sans-serif; font-size: 20px; font-weight: 600">Nota untuk Cikgu Aiman <span style="font-family: 'Nunito', sans-serif; font-size: 14px; font-weight: 600; color: #5B5880">(pilihan)</span></label><textarea id="nota" rows="3" placeholder="Anak saya selalu keliru antara ng dan ny…" style="border-radius: 16px; border: 2px solid #DAD3F6; padding: 12px 14px; font: inherit; font-size: 16px; color: #1E1B4B; background: #FFFFFF; resize: vertical; box-sizing: border-box; width: 100%"></textarea></div></div>
+  <div style="flex: 1 1 300px; background: #FFFFFF; border-radius: 32px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; position: relative; overflow: hidden">
+      <svg aria-hidden="true" width="120" height="120" viewBox="0 0 120 120" style="position: absolute; right: -30px; top: -30px"><circle cx="60" cy="60" r="60" fill="#FFF0B8"/></svg>
+      <h2 style="margin: 0; font-size: 24px; font-weight: 600; position: relative">Ringkasan</h2>
+      <div style="display: flex; flex-direction: column; gap: 12px; position: relative">
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #5B5880">Untuk</span><span style="font-weight: 800">{{ kidName }} · {{ kidTahun }}</span></div>
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #5B5880">Latihan</span><span style="font-weight: 800; text-align: right">{{ topicLabel }}</span></div>
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #5B5880">Soalan</span><span style="font-weight: 800">{{ n }} · {{ d }}</span></div>
+      </div>
+      <div style="height: 2px; background: #F1EEFC"></div>
+      <a href="IbMenjanaWeb.dc.html" style="display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: center; gap: 10px; min-height: 56px; background: #FFC94A; color: #1E1B4B; padding: 14px 26px; border-radius: 999px; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px; text-decoration: none; box-shadow: 0 5px 0 #D9A22C">Buat {{ n }} soalan<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <span style="text-align: center; font-size: 13px; color: #5B5880">Guna 1 daripada 2 latihan percuma yang tinggal · Tak jadi? Tak dikira.</span>
+      <div style="display: flex; align-items: center; gap: 12px; background: #FFF8E1; border-radius: 22px; padding: 10px 14px 10px 10px"><img src="/_blob/ce205064c6d5a69d70e56c486f15052e" alt="Cikgu Aiman" style="width: 48px; height: 48px; border-radius: 50%; background: #FFC94A; object-fit: cover; object-position: top; flex-shrink: 0"><span style="line-height: 1.45; font-size: 15px">Siap dalam kira-kira seminit, dengan skema jawapan.</span></div>
+    </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1360}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { kid: 'adam', topic: 'suku', themes: { Keluarga: true }, n: 10, d: 'Mudah' }; }
+  renderVals() {
+    const s = this.state;
+    const ON = "background: #EEEBFC; border: 2px solid #3B32C8", OFF = "background: #FFFFFF; border: 2px solid #E2DCF7";
+    const K = [['adam', 'Adam', 'Tahun 2', '#CDEFE2'], ['hana', 'Hana', 'Tahun 1', '#FDDCCB']];
+    const kids = K.map((x) => ({ name: x[1], tahun: x[2], pressed: s.kid === x[0] ? 'true' : 'false',
+      style: "display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 800; cursor: pointer; min-height: 48px; padding: 6px 16px 6px 6px; border-radius: 999px; color: #1E1B4B; " + (s.kid === x[0] ? ON : OFF),
+      dot: 'width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 600; background: ' + x[3],
+      initial: x[1][0], pick: () => this.setState({ kid: x[0] }) }));
+    const T = [["suku", "Suku kata", "Pecah dan cantum bunyi", "#FFF0B8"], ["baca", "Membaca & faham", "Baca petikan, jawab soalan", "#FDDCCB"], ["tulis", "Menulis ayat", "Bina dan lengkapkan ayat", "#CDEFE2"], ["tata", "Tatabahasa", "Imbuhan, kata nama dan lagi", "#E2DCF7"], ["pantun", "Pantun & puisi", "Rima, makna dan bacaan", "#D7F0E5"]];
+    const topics = T.map((t) => ({ key: t[0], label: t[1], desc: t[2], on: s.topic === t[0], pressed: s.topic === t[0] ? 'true' : 'false',
+      style: "display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; font: inherit; color: #1E1B4B; cursor: pointer; padding: 14px; border-radius: 22px; box-sizing: border-box; width: 100%; min-height: 150px; position: relative; " + (s.topic === t[0] ? ON : OFF),
+      art: 'width: 64px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: ' + t[3],
+      is_suku: t[0] === 'suku', is_baca: t[0] === 'baca', is_tulis: t[0] === 'tulis', is_tata: t[0] === 'tata', is_pantun: t[0] === 'pantun', pick: () => this.setState({ topic: t[0] }) }));
+    const themes = ["Keluarga", "Haiwan", "Sekolah", "Makanan", "Alam sekitar", "Perayaan"].map((t) => { const on = !!s.themes[t]; return { label: t, pressed: on ? 'true' : 'false',
+      style: "font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; min-height: 44px; padding: 8px 16px; border-radius: 999px; color: #1E1B4B; " + (on ? ON : OFF),
+      pick: () => this.setState({ themes: { ...s.themes, [t]: !on } }) }; });
+    const seg = (vals, cur, key) => vals.map((v) => ({ label: v, pressed: cur === v ? 'true' : 'false',
+      style: "flex: 1; font: inherit; font-weight: 800; font-size: 17px; cursor: pointer; min-height: 48px; border-radius: 14px; border: 0; color: " + (cur === v ? "#FFFFFF; background: #3B32C8" : "#1E1B4B; background: transparent"),
+      pick: () => this.setState({ [key]: v }) }));
+    const cur = K.find((x) => x[0] === s.kid);
+    const topic = T.find((t) => t[0] === s.topic);
+    return { kids, topics, themes, counts: seg([10, 15, 20], s.n, 'n'), levels: seg(['Mudah', 'Sederhana', 'Mencabar'], s.d, 'd'),
+      kidName: cur[1], kidTahun: cur[2], topicLabel: topic[1], n: s.n, d: s.d };
+  }
+}
+</script>
+</body>
+</html>
