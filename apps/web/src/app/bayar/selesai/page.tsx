@@ -75,6 +75,9 @@ function Menunggu({ b, lama, semak, menyemak }: { b: ItemBayar; lama: boolean; s
 }
 
 function Gagal({ b }: { b: ItemBayar }) {
+  // Pembayaran kemas kini kad tidak boleh dimulakan semula di /bayar (rantaian langganan sudah wujud): ke Pelan saya.
+  const saya = useSesi()
+  const adaPelan = saya.pelan !== null && saya.pelan.status !== 'tamat' && saya.pelan.cara === 'auto'
   return (
     <div className="selesai">
       <Maskot pose="avatar" lebar={130} />
@@ -82,7 +85,7 @@ function Gagal({ b }: { b: ItemBayar }) {
       <p className="redup">Tiada wang ditolak. Ini boleh berlaku jika halaman ditutup, masa tamat atau bank menolak. Cuba lagi, atau pilih cara bayar lain.</p>
       <p className="notis" style={{ width: '100%', background: '#EAF8F2', color: 'var(--hijau)' }}><Ikon n="tik" saiz={18} />Akaun dan bahan anda tidak terjejas.</p>
       <div className="selesai-tindakan">
-        <Link className="btn btn-utama btn-penuh" href={`/bayar/?${keQueryProduk(b.produk)}`}>Cuba lagi <Ikon n="kanan" /></Link>
+        <Link className="btn btn-utama btn-penuh" href={adaPelan ? '/profil/#pelan' : `/bayar/?${keQueryProduk(b.produk)}`}>Cuba lagi <Ikon n="kanan" /></Link>
         <Link className="btn-pautan" href="/harga/">Pilih cara bayar lain</Link>
       </div>
     </div>

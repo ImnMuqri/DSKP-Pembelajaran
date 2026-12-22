@@ -160,6 +160,8 @@ describe('lejar set', () => {
       bulanan: { baki: 30, diberi: 30 },
       dibawa: 6,
       kekal: 25,
+      percuma: 0,
+      rujukan: 0,
       luputPada: tambahHari(15).toISOString(),
       elaunSeterusnya: null,
       blok: { percumaBaki: 10, berbayar: false },
@@ -199,7 +201,7 @@ describe('lejar set', () => {
     await sediaPercuma(pool, p)
     await sediaPercuma(pool, p)
     const b = await bakiSet(pool, p, KINI)
-    expect(b).toEqual({ jumlah: 3, bulanan: null, dibawa: 0, kekal: 3, luputPada: null, elaunSeterusnya: null, blok: { percumaBaki: 10, berbayar: false } })
+    expect(b).toEqual({ jumlah: 3, bulanan: null, dibawa: 0, kekal: 3, percuma: 3, rujukan: 0, luputPada: null, elaunSeterusnya: null, blok: { percumaBaki: 10, berbayar: false } })
   })
 })
 

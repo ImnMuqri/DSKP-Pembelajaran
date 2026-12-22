@@ -60,6 +60,9 @@ export interface BakiSet {
   bulanan: { baki: number; diberi: number } | null
   dibawa: number
   kekal: number
+  /** Sebahagian daripada `kekal`: baki kantung percuma (daftar) dan kantung rujukan. Selebihnya pek kredit atau pemberian admin. */
+  percuma: number
+  rujukan: number
   luputPada: string | null
   elaunSeterusnya: string | null
   blok: { percumaBaki: number; berbayar: boolean }

@@ -1,10 +1,9 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PELAN, ELAUN_BULANAN, type RingkasanPelan } from '@bahan/kongsi'
 import { tarikhBM } from '../lib/bayar.ts'
-import { mesejRalat } from '../lib/api.ts'
-import { useKemasKad } from '../lib/kueri.ts'
+import { DialogKad } from './DialogKad.tsx'
 import { Ikon } from './Ikon.tsx'
 
 type Jenis = 'pas' | 'kad' | 'tamat'
@@ -26,7 +25,8 @@ export function jenisBanner(p: RingkasanPelan | null, kini = Date.now()): Jenis 
 export function BannerPelan({ pelan }: { pelan: RingkasanPelan | null }) {
   const jenis = jenisBanner(pelan)
   const [tutup, setTutup] = useState(true)
-  const kad = useKemasKad()
+  const [kadBuka, setKadBuka] = useState(false)
+  const tutupKad = useCallback(() => setKadBuka(false), [])
   useEffect(() => {
     setTutup(jenis ? localStorage.getItem(kunci(jenis)) === hariIni() : true)
   }, [jenis])
@@ -49,14 +49,14 @@ export function BannerPelan({ pelan }: { pelan: RingkasanPelan | null }) {
       <div className="banner-teks">
         <p><strong>{teks.tajuk}</strong></p>
         <p>{teks.isi}</p>
-        {kad.error && <p role="alert"><strong>{mesejRalat(kad.error)}</strong></p>}
       </div>
       <div className="banner-tindakan">
         {jenis === 'pas' && <Link className="btn btn-gelap" href="/bayar/?produk=cikgu_plus&cara=prabayar&bulan=1">Sambung pas</Link>}
-        {jenis === 'kad' && <button className="btn btn-gelap" disabled={kad.isPending} onClick={() => kad.mutate()}>Kemas kini kad</button>}
+        {jenis === 'kad' && <button className="btn btn-gelap" onClick={() => setKadBuka(true)}>Kemas kini kad</button>}
         {jenis === 'tamat' && <Link className="btn btn-gelap" href="/harga/">Lihat pelan</Link>}
         <button className="btn btn-ikon banner-tutup" aria-label="Tutup" onClick={() => { localStorage.setItem(kunci(jenis), hariIni()); setTutup(true) }}><Ikon n="tutup" saiz={16} /></button>
       </div>
+      {kadBuka && <DialogKad pelan={pelan} tutup={tutupKad} />}
     </div>
   )
 }

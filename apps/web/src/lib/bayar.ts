@@ -34,15 +34,21 @@ export function keQueryProduk(p: Produk): URLSearchParams {
 }
 
 /**
- * Teks meter. Tajuk ialah set pelan bulan ini (bulanan + dibawa). Pek kredit dan set rujukan (kekal) di dalam cip.
+ * Teks meter. Tajuk ialah set pelan bulan ini (bulanan + dibawa). Pek kredit dan rujukan di dalam cip.
  * Akaun percuma (tiada pelan atau pek berbayar) menunjukkan "x daripada 3".
  */
 export function teksMeter(b: BakiSet, _pelan: RingkasanPelan | null): { tajuk: string; cip: string[] } {
-  if (!b.bulanan && !b.blok.berbayar) return { tajuk: `${b.jumlah} daripada ${PERCUMA.set} set percuma`, cip: [] }
-  if (!b.bulanan) return { tajuk: `${b.jumlah} set lagi`, cip: [`Pek kredit ${b.kekal}`] }
+  const rujukan = b.rujukan > 0 ? [`Rujukan ${b.rujukan}`] : []
+  if (!b.bulanan && !b.blok.berbayar) {
+    // Hanya kantung percuma dikira terhadap "daripada 3". Rujukan dan pemberian lain ialah cip berasingan.
+    const lain = b.kekal - b.percuma - b.rujukan
+    return { tajuk: `${b.percuma} daripada ${PERCUMA.set} set percuma`, cip: [...rujukan, ...(lain > 0 ? [`Set lain ${lain}`] : [])] }
+  }
+  const pek = `Pek kredit ${b.kekal - b.rujukan}`
+  if (!b.bulanan) return { tajuk: `${b.jumlah} set lagi`, cip: [pek, ...rujukan] }
   return {
     tajuk: `${b.bulanan.baki + b.dibawa} set lagi bulan ini`,
-    cip: [`Bulanan ${b.bulanan.baki}/${b.bulanan.diberi}`, `Dibawa ${b.dibawa}`, `Pek kredit ${b.kekal}`],
+    cip: [`Bulanan ${b.bulanan.baki}/${b.bulanan.diberi}`, `Dibawa ${b.dibawa}`, pek, ...rujukan],
   }
 }
 

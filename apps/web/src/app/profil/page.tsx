@@ -1,13 +1,14 @@
 'use client'
 import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PELAN, labelProduk } from '@bahan/kongsi'
 import { URL_API, api, mesejRalat } from '../../lib/api.ts'
 import { rm, tarikhBM } from '../../lib/bayar.ts'
-import { useBatalLangganan, useKemasKad, useSejarahBayar } from '../../lib/kueri.ts'
+import { useBatalLangganan, useSejarahBayar } from '../../lib/kueri.ts'
 import { BorangProfil, useSimpanProfil } from '../../komponen/BorangProfil.tsx'
 import { Ikon } from '../../komponen/Ikon.tsx'
+import { DialogKad } from '../../komponen/DialogKad.tsx'
 import { Tip } from '../../komponen/Maskot.tsx'
 import { MeterSet } from '../../komponen/MeterSet.tsx'
 import { Rangka, panggilan, useSesi } from '../../komponen/Rangka.tsx'
@@ -38,7 +39,8 @@ function Sejarah() {
 function PelanSaya() {
   const p = useSesi()
   const l = p.pelan && p.pelan.status !== 'tamat' ? p.pelan : null
-  const kad = useKemasKad()
+  const [kadBuka, setKadBuka] = useState(false)
+  const tutupKad = useCallback(() => setKadBuka(false), [])
   const batal = useBatalLangganan()
   const [sahkan, setSahkan] = useState(false)
   const auto = l?.cara === 'auto'
@@ -85,13 +87,13 @@ function PelanSaya() {
           {!l && <Link className="btn btn-utama btn-kecil" href="/harga/">Lihat pelan</Link>}
           {!l && <Link className="btn btn-garis" href="/bayar/?produk=pek">Beli pek kredit</Link>}
           {l && <Link className="btn btn-garis" href="/harga/">Tukar pelan</Link>}
-          {l && auto && l.status !== 'batal' && <button className="btn btn-garis" disabled={kad.isPending} onClick={() => kad.mutate()}>Kemas kini kad</button>}
+          {l && auto && l.status !== 'batal' && <button className="btn btn-garis" onClick={() => setKadBuka(true)}>Kemas kini kad</button>}
           {l && auto && l.status !== 'batal' && !sahkan && <button className="btn btn-garis" onClick={() => setSahkan(true)}>Batal auto-baharu</button>}
           {l && auto && l.status === 'batal' && <Link className="btn btn-garis" href="/bayar/?produk=cikgu_plus&cara=auto">Mulakan semula</Link>}
           {l && !auto && <Link className="btn btn-garis" href="/bayar/?produk=cikgu_plus&cara=prabayar&bulan=1">Sambung pas</Link>}
         </div>
 
-        {kad.error && <div style={{ marginTop: 12 }}><Tip ralat>{mesejRalat(kad.error)}</Tip></div>}
+        {kadBuka && l && <DialogKad pelan={l} tutup={tutupKad} />}
         {sahkan && l && (
           <div className="pelan-batal" style={{ marginTop: 14 }} role="alertdialog" aria-labelledby="batal-tajuk">
             <h3 id="batal-tajuk">Batal auto-baharu?</h3>

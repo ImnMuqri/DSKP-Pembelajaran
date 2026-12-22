@@ -3,7 +3,7 @@ import type { BakiSet, Pengguna, RingkasanPelan } from '@bahan/kongsi'
 import { bolehJana, keQueryProduk, produkDariQuery, rm, tarikhBM, teksMeter } from '../src/lib/bayar.ts'
 
 const baki = (o: Partial<BakiSet> = {}): BakiSet => ({
-  jumlah: 0, bulanan: null, dibawa: 0, kekal: 0, luputPada: null, elaunSeterusnya: null, blok: { percumaBaki: 10, berbayar: false }, ...o,
+  jumlah: 0, bulanan: null, dibawa: 0, kekal: 0, percuma: 0, rujukan: 0, luputPada: null, elaunSeterusnya: null, blok: { percumaBaki: 10, berbayar: false }, ...o,
 })
 const pelan: RingkasanPelan = { pelan: 'cikgu_plus', cara: 'auto', status: 'aktif', tamatPada: '2027-01-22T00:00:00.000Z', pengasas: true, hargaSen: 1490, kadAkhir4: null }
 
@@ -44,9 +44,23 @@ describe('produkDariQuery', () => {
 
 describe('teksMeter', () => {
   it('akaun percuma: x daripada 3', () => {
-    const t = teksMeter(baki({ jumlah: 2, kekal: 2 }), null)
+    const t = teksMeter(baki({ jumlah: 2, kekal: 2, percuma: 2 }), null)
     expect(t.tajuk).toBe('2 daripada 3 set percuma')
     expect(t.cip).toEqual([])
+  })
+  it('percuma dengan bonus rujukan: tajuk kira kantung percuma sahaja', () => {
+    const t = teksMeter(baki({ jumlah: 4, kekal: 4, percuma: 3, rujukan: 1 }), null)
+    expect(t.tajuk).toBe('3 daripada 3 set percuma')
+    expect(t.cip).toEqual(['Rujukan 1'])
+  })
+  it('percuma sudah habis tetapi ada bonus rujukan', () => {
+    const t = teksMeter(baki({ jumlah: 1, kekal: 1, percuma: 0, rujukan: 1 }), null)
+    expect(t.tajuk).toBe('0 daripada 3 set percuma')
+    expect(t.cip).toEqual(['Rujukan 1'])
+  })
+  it('bulanan dengan rujukan: pek kredit tidak mengira rujukan', () => {
+    const t = teksMeter(baki({ jumlah: 31, bulanan: { baki: 30, diberi: 30 }, kekal: 1, rujukan: 1, blok: { percumaBaki: 10, berbayar: true } }), pelan)
+    expect(t.cip).toEqual(['Bulanan 30/30', 'Dibawa 0', 'Pek kredit 0', 'Rujukan 1'])
   })
   it('bulanan dengan baki dibawa dan pek kredit', () => {
     const t = teksMeter(baki({ jumlah: 49, bulanan: { baki: 18, diberi: 30 }, dibawa: 6, kekal: 25, blok: { percumaBaki: 10, berbayar: true } }), pelan)

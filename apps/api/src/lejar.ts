@@ -176,6 +176,8 @@ export async function bakiSet(db: Sambungan, penggunaId: number, kini: Date = ne
     bulanan: semasa ? { baki: Number(semasa.baki), diberi: Number(semasa.diberi) } : null,
     dibawa: jumlahBaki(elaun.filter((k) => k !== semasa)),
     kekal: jumlahBaki(set.filter((k) => k.luput_pada === null)),
+    percuma: jumlahBaki(set.filter((k) => k.sumber === 'percuma')),
+    rujukan: jumlahBaki(set.filter((k) => k.sumber === 'rujukan')),
     luputPada: awal ? (awal.luput_pada as Date).toISOString() : null,
     elaunSeterusnya: null,
     blok: { percumaBaki: jumlahBaki(kantung.filter((k) => k.unit === 'blok')), berbayar: false },

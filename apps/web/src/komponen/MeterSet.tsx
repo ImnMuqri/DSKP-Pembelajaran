@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { PELAN, type BakiSet, type RingkasanPelan } from '@bahan/kongsi'
+import { PELAN, PERCUMA, type BakiSet, type RingkasanPelan } from '@bahan/kongsi'
 import { tarikhBM, teksMeter } from '../lib/bayar.ts'
 
 const RENDAH = 3
@@ -12,10 +12,11 @@ export function MeterSet({ baki, pelan, padat }: { baki: BakiSet; pelan: Ringkas
   const { tajuk, cip } = teksMeter(baki, pelan)
   const percuma = !baki.bulanan && !baki.blok.berbayar
   const [nombor, ...baris] = tajuk.split(' ')
-  const sedia = baki.bulanan ? baki.bulanan.baki + baki.dibawa : baki.jumlah
-  const jumlah = percuma ? 3 : baki.bulanan ? baki.bulanan.diberi + baki.dibawa : Math.max(baki.jumlah, 1)
+  // Percuma: bar mengira kantung percuma sahaja. Rujukan dan lain-lain ialah cip.
+  const sedia = percuma ? baki.percuma : baki.bulanan ? baki.bulanan.baki + baki.dibawa : baki.jumlah
+  const jumlah = percuma ? PERCUMA.set : baki.bulanan ? baki.bulanan.diberi + baki.dibawa : Math.max(baki.jumlah, 1)
   const peratus = Math.min(100, Math.round((sedia / Math.max(1, jumlah)) * 100))
-  const habis = sedia <= 0
+  const habis = baki.jumlah <= 0
   const rendah = !habis && sedia <= RENDAH && !percuma
   const baharu = baki.elaunSeterusnya ? `Baharu pada ${tarikhBM(baki.elaunSeterusnya)}` : null
   const label = percuma ? 'Percuma' : baki.bulanan && pelan ? PELAN[pelan.pelan].nama : 'Pek kredit'
