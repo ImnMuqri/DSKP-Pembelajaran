@@ -13,9 +13,11 @@ export function keLogMasuk() {
   window.location.assign(`/log-masuk/?kembali=${encodeURIComponent(laluanSemasa())}`)
 }
 
-export const pautanGoogle = (kembali: string) => `${URL_API}/v1/auth/google?kembali=${encodeURIComponent(kembali)}`
-export const pautanDev = (emel: string, nama: string, kembali: string) =>
-  `${URL_API}/v1/auth/dev?${new URLSearchParams({ emel, nama, kembali })}`
+/** Kod rujukan (daripada pautan kongsi /?ruj=KOD) dibawa ke API, yang hanya memakainya bagi akaun yang baharu dicipta. */
+export const pautanGoogle = (kembali: string, ruj?: string | null) =>
+  `${URL_API}/v1/auth/google?${new URLSearchParams({ kembali, ...(ruj ? { ruj } : {}) })}`
+export const pautanDev = (emel: string, nama: string, kembali: string, ruj?: string | null) =>
+  `${URL_API}/v1/auth/dev?${new URLSearchParams({ emel, nama, kembali, ...(ruj ? { ruj } : {}) })}`
 
 interface Opsyen { kaedah?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; badan?: unknown; isyarat?: AbortSignal; tanpaAlih?: boolean }
 

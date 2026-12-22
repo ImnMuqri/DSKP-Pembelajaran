@@ -1,0 +1,175 @@
+'use client'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useState, type FormEvent } from 'react'
+import { PELAN, labelProduk, type IdPelan } from '@bahan/kongsi'
+import { api, mesejRalat } from '../lib/api.ts'
+import { rm, tarikhBM, type ItemBayarAdmin } from '../lib/bayar.ts'
+import { Dialog } from './Dialog.tsx'
+import { Ikon } from './Ikon.tsx'
+import { RalatAiman, Tip } from './Maskot.tsx'
+
+const SAIZ = 50
+interface HasilPulang { id: number; status: 'dipulangkan'; kantungDisifar: number; setDisifar: number }
+
+function Pulang({ b, tutup }: { b: ItemBayarAdmin; tutup: () => void }) {
+  const qc = useQueryClient()
+  const [nota, setNota] = useState('')
+  const hantar = useMutation({
+    mutationFn: () => api<HasilPulang>(`/v1/admin/pembayaran/${b.id}/pulang`, { badan: { nota: nota.trim() } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'bayar'] }),
+  })
+  const h = hantar.data
+  return (
+    <Dialog tajuk={`Catat pemulangan #${b.id}`} tutup={tutup}>
+      {h ? (
+        <div role="status" style={{ display: 'grid', gap: 10 }}>
+          <p className="notis"><Ikon n="tik" saiz={18} />Pemulangan dicatat.</p>
+          <p>{h.kantungDisifar} kantung disifarkan ({h.setDisifar} set ditarik balik). Tempoh yang dibayar ditamatkan dan status pengasas dibuang. Set yang sudah digunakan tidak ditarik balik.</p>
+          <div className="dialog-tindakan"><button className="btn btn-utama btn-kecil" onClick={tutup}>Tutup</button></div>
+        </div>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); hantar.mutate() }}>
+          <p className="redup" style={{ marginBottom: 12 }}>
+            Catat pemulangan yang sudah dibuat di papan pemuka CHIP ({labelProduk(b.produk)}, {rm(b.amaunSen)}, {b.emel}). Tiada wang dipulangkan dari sini.
+          </p>
+          <div className="medan">
+            <label htmlFor="nota-pulang">Nota</label>
+            <input id="nota-pulang" className="input" required maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} />
+          </div>
+          {hantar.error && <div style={{ marginTop: 12 }}><Tip ralat>{mesejRalat(hantar.error)}</Tip></div>}
+          <div className="dialog-tindakan">
+            <button type="button" className="btn btn-garis" onClick={tutup}>Batal</button>
+            <button type="submit" className="btn btn-bahaya" disabled={hantar.isPending || !nota.trim()}>Catat pemulangan</button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  )
+}
+
+function Beri() {
+  const [id, setId] = useState('')
+  const [jumlah, setJumlah] = useState('')
+  const [nota, setNota] = useState('')
+  const beri = useMutation({
+    mutationFn: () => api<{ kantungId: number }>('/v1/admin/kantung', { badan: { penggunaId: Number(id), jumlah: Number(jumlah), nota: nota.trim() } }),
+    onSuccess: () => { setJumlah(''); setNota('') },
+  })
+  const sah = Number.isInteger(Number(id)) && Number(id) > 0 && Number.isInteger(Number(jumlah)) && Number(jumlah) >= 1 && Number(jumlah) <= 1000 && nota.trim()
+  return (
+    <section className="kad" aria-labelledby="beri">
+      <h2 id="beri">Beri set</h2>
+      <p className="redup" style={{ margin: '8px 0 16px' }}>Set kekal (tidak luput) untuk satu pengguna, dengan nota untuk rekod.</p>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); beri.mutate() }} style={{ display: 'grid', gap: 12, maxWidth: 480 }}>
+        <div className="medan"><label htmlFor="beri-id">ID pengguna</label><input id="beri-id" className="input" inputMode="numeric" required value={id} onChange={(e) => setId(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="beri-jumlah">Jumlah set (1 hingga 1000)</label><input id="beri-jumlah" className="input" inputMode="numeric" required value={jumlah} onChange={(e) => setJumlah(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="beri-nota">Nota</label><input id="beri-nota" className="input" required maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} /></div>
+        <div role="status">
+          {beri.error && <Tip ralat>{mesejRalat(beri.error)}</Tip>}
+          {beri.isSuccess && <p className="notis"><Ikon n="tik" saiz={18} />Set diberi (kantung #{beri.data.kantungId}).</p>}
+        </div>
+        <div><button className="btn btn-utama btn-kecil" type="submit" disabled={!sah || beri.isPending}>Beri set</button></div>
+      </form>
+    </section>
+  )
+}
+
+function KodPromo() {
+  const [kod, setKod] = useState('')
+  const [pelan, setPelan] = useState<IdPelan>('cikgu_plus')
+  const [harga, setHarga] = useState('')
+  const [tamat, setTamat] = useState('')
+  const [had, setHad] = useState('')
+  const sen = Math.round(Number(harga) * 100)
+  const cipta = useMutation({
+    mutationFn: () => api<{ id: number; kod: string }>('/v1/admin/kod-promo', {
+      badan: {
+        kod: kod.trim(), pelan, hargaSen: sen,
+        // Hari terakhir hingga tengah malam waktu Malaysia.
+        tamatPada: tamat ? new Date(`${tamat}T23:59:59+08:00`).toISOString() : null,
+        hadGuna: had ? Number(had) : null,
+      },
+    }),
+    onSuccess: () => { setKod(''); setHarga(''); setTamat(''); setHad('') },
+  })
+  const sah = /^[A-Za-z0-9_-]+$/.test(kod.trim()) && Number.isInteger(sen) && sen > 0 && (!had || (Number.isInteger(Number(had)) && Number(had) > 0))
+  return (
+    <section className="kad" aria-labelledby="promo">
+      <h2 id="promo">Kod promo</h2>
+      <p className="redup" style={{ margin: '8px 0 16px' }}>Harga bulan pertama bagi pelan bulanan sahaja. Satu pelan bagi satu kod, dan satu guna bagi satu akaun.</p>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); cipta.mutate() }} style={{ display: 'grid', gap: 12, maxWidth: 480 }}>
+        <div className="medan"><label htmlFor="p-kod">Kod</label><input id="p-kod" className="input" required maxLength={40} value={kod} onChange={(e) => setKod(e.target.value)} /></div>
+        <div className="medan">
+          <label htmlFor="p-pelan">Pelan</label>
+          <select id="p-pelan" className="input" value={pelan} onChange={(e) => setPelan(e.target.value as IdPelan)}>
+            {(Object.keys(PELAN) as IdPelan[]).map((id) => <option key={id} value={id}>{PELAN[id].nama}</option>)}
+          </select>
+        </div>
+        <div className="medan"><label htmlFor="p-harga">Harga bulan pertama (RM)</label><input id="p-harga" className="input" inputMode="decimal" required placeholder="1.00" value={harga} onChange={(e) => setHarga(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="p-tamat">Tarikh tamat (pilihan)</label><input id="p-tamat" className="input" type="date" value={tamat} onChange={(e) => setTamat(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="p-had">Had guna (pilihan)</label><input id="p-had" className="input" inputMode="numeric" value={had} onChange={(e) => setHad(e.target.value)} /></div>
+        <div role="status">
+          {cipta.error && <Tip ralat>{mesejRalat(cipta.error)}</Tip>}
+          {cipta.isSuccess && <p className="notis"><Ikon n="tik" saiz={18} />Kod {cipta.data.kod} dicipta.</p>}
+        </div>
+        <div><button className="btn btn-utama btn-kecil" type="submit" disabled={!sah || cipta.isPending}>Cipta kod</button></div>
+      </form>
+    </section>
+  )
+}
+
+function Senarai() {
+  const [halaman, setHalaman] = useState(1)
+  const [pulang, setPulang] = useState<ItemBayarAdmin | null>(null)
+  const tutup = useCallback(() => setPulang(null), [])
+  const q = useQuery({
+    queryKey: ['admin', 'bayar', halaman],
+    queryFn: () => api<{ item: ItemBayarAdmin[] }>(`/v1/admin/pembayaran?halaman=${halaman}`),
+    placeholderData: (lama) => lama,
+  })
+  if (q.error) return <RalatAiman mesej={mesejRalat(q.error)} cubaLagi={() => q.refetch()} />
+  if (!q.data) return <div className="tulang" style={{ height: 260 }} aria-busy="true" aria-label="Memuatkan" />
+  const item = q.data.item
+  return (
+    <section className="kad" aria-labelledby="senarai-bayar">
+      <h2 id="senarai-bayar">Pembayaran</h2>
+      {item.length === 0 ? <p className="redup" style={{ marginTop: 12 }}>Tiada pembayaran{halaman > 1 ? ' lagi' : ' buat masa ini'}.</p> : (
+        <div className="skrol-x" style={{ marginTop: 16 }}>
+          <table className="jadual-admin">
+            <thead><tr><th>#</th><th>Tarikh</th><th>Pengguna</th><th>Produk</th><th>Jumlah</th><th>Status</th><th><span className="sr">Tindakan</span></th></tr></thead>
+            <tbody>
+              {item.map((b) => (
+                <tr key={b.id}>
+                  <td>{b.id}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{tarikhBM(b.dibayarPada ?? b.diciptaPada)}</td>
+                  <td className="kecil">{b.emel}<div className="redup">ID {b.penggunaId}</div></td>
+                  <td>{labelProduk(b.produk)}{b.kodPromo && <div className="kecil redup">Promo {b.kodPromo}</div>}{b.nota && <div className="kecil redup">{b.nota}</div>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{rm(b.amaunSen)}</td>
+                  <td><span className={`lencana-status${b.status === 'gagal' ? ' gagal' : ''}`}>{b.status}</span>{b.resit && <div className="kecil redup">{b.resit}</div>}</td>
+                  <td>{b.status === 'dibayar' && <button className="btn btn-bahaya btn-kecil" style={{ boxShadow: 'none', fontSize: 14, padding: '6px 14px' }} onClick={() => setPulang(b)}>Catat pemulangan</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {(halaman > 1 || item.length === SAIZ) && (
+        <div style={{ display: 'flex', gap: 12, marginTop: 18 }}>
+          <button className="btn btn-garis" disabled={halaman === 1} onClick={() => setHalaman(halaman - 1)}><Ikon n="kiri" /> Lebih baharu</button>
+          <button className="btn btn-garis" disabled={item.length < SAIZ} onClick={() => setHalaman(halaman + 1)}>Lebih lama <Ikon n="kanan" /></button>
+        </div>
+      )}
+      {pulang && <Pulang b={pulang} tutup={tutup} />}
+    </section>
+  )
+}
+
+export function Pembayaran() {
+  return (
+    <div className="tindanan">
+      <Senarai />
+      <Beri />
+      <KodPromo />
+    </div>
+  )
+}

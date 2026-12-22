@@ -2,14 +2,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { KEMAHIRAN, LABEL_JENIS, LABEL_PERINGKAT, PERINGKAT, type DokumenPenuh } from '@bahan/kongsi'
 import { RalatApi, api, mesejRalat } from '../../lib/api.ts'
+import { kodKuota } from '../../lib/bayar.ts'
 import { useDokumen } from '../../lib/kueri.ts'
 import { Awan } from '../../komponen/Hiasan.tsx'
 import { Ikon } from '../../komponen/Ikon.tsx'
 import { Maskot, RalatAiman } from '../../komponen/Maskot.tsx'
 import { Rangka, RangkaTulang } from '../../komponen/Rangka.tsx'
+import { SetHabis } from '../../komponen/SetHabis.tsx'
 
 const useId = () => useSearchParams().get('id')
 
@@ -54,11 +56,19 @@ function Menjana() {
     return () => clearTimeout(t)
   }, [d?.status, d?.id, router, qc])
 
+  const [habis, setHabis] = useState(false)
+  const tutupHabis = useCallback(() => setHabis(false), [])
   const cubaLagi = useMutation({
     mutationFn: () => api<{ id: string }>('/v1/generations', { badan: d!.permintaan }),
     onSuccess: ({ id: baru }) => {
       void qc.invalidateQueries({ queryKey: ['saya'] })
       router.replace(`/menjana/?id=${encodeURIComponent(baru)}`)
+    },
+    onError: (e) => {
+      if (kodKuota(e) === 'set_habis') {
+        setHabis(true)
+        void qc.invalidateQueries({ queryKey: ['saya'] })
+      }
     },
   })
 
@@ -76,6 +86,7 @@ function Menjana() {
 
   return (
     <div className="isi" style={{ maxWidth: 948 }}>
+      {habis && <SetHabis kod="set_habis" tutup={tutupHabis} />}
       <div className="kad" style={{ display: 'flex', flexWrap: 'wrap', gap: 36, alignItems: 'center', padding: 40 }}>
         <div style={{ flex: '0 0 220px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, margin: '0 auto' }}>
           <p className="gelembung gelembung-lilac" style={{ textAlign: 'center', fontSize: 17 }}>

@@ -1,6 +1,8 @@
 'use client'
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { HAD_SP, KEMAHIRAN, LABEL_ARAS, LABEL_JENIS, kosKuota, type Pengguna } from '@bahan/kongsi'
+import { bolehJana } from '../../lib/bayar.ts'
 import { binaPermintaan, type Langkah, type Wizard } from '../../lib/wizard.ts'
 import { Ikon } from '../Ikon.tsx'
 
@@ -58,9 +60,12 @@ export function Ringkasan({ w, langkah, saya, children }: { w: Wizard; langkah: 
       {children}
       {langkah === 'pilihan' && r.success && (
         <p className="kecil redup" style={{ textAlign: 'center', fontWeight: 700, marginTop: 12 }}>
-          {saya.baki.jumlah >= kosKuota(r.data)
-            ? `Guna ${kosKuota(r.data)} daripada ${saya.baki.jumlah} set berbaki`
-            : saya.baki.jumlah === 0 ? 'Set anda sudah habis.' : `Permintaan ini memerlukan ${kosKuota(r.data)} set, tetapi hanya ${saya.baki.jumlah} berbaki.`}
+          {!bolehJana(saya, kosKuota(r.data))
+            ? saya.baki.jumlah >= kosKuota(r.data)
+              ? 'Had harian dicapai. Cuba lagi esok.'
+              : saya.baki.jumlah === 0 ? 'Set anda sudah habis.' : `Permintaan ini memerlukan ${kosKuota(r.data)} set, tetapi hanya ${saya.baki.jumlah} berbaki.`
+            : `Guna ${kosKuota(r.data)} daripada ${saya.baki.jumlah} set berbaki`}
+          {saya.baki.jumlah < kosKuota(r.data) && <> <Link href="/harga/">Lihat pelan</Link></>}
         </p>
       )}
     </aside>

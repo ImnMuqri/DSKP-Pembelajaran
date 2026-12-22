@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { JENIS, LABEL_JENIS, SUBJEK, TAHUN_TERSEDIA, type Jenis, type PokokKurikulum } from '@bahan/kongsi'
+import { bolehJana } from '../../lib/bayar.ts'
 import { api, mesejRalat } from '../../lib/api.ts'
 import { useSenarai, type TapisPustaka } from '../../lib/kueri.ts'
 import { Awan, Bintang } from '../../komponen/Hiasan.tsx'
@@ -121,7 +122,7 @@ function Pustaka() {
           <Maskot pose="membentang" lebar={170} />
           <div style={{ flex: '0 1 380px' }}>
             <h2 style={{ fontSize: 28 }}>Pustaka cikgu masih kosong. Jom jana bahan pertama!</h2>
-            {saya.baki.jumlah > 0 && <Link className="btn btn-utama" href="/jana/" style={{ marginTop: 22 }}><Ikon n="tambah" /> Jana bahan baharu</Link>}
+            {bolehJana(saya, 1) && <Link className="btn btn-utama" href="/jana/" style={{ marginTop: 22 }}><Ikon n="tambah" /> Jana bahan baharu</Link>}
           </div>
         </div>
       ) : (
@@ -129,7 +130,7 @@ function Pustaka() {
           <p className="sr" role="status">{d.jumlah} bahan dijumpai</p>
           <div className="grid grid-4" style={{ opacity: senarai.isPlaceholderData ? 0.6 : 1 }}>
             {t.halaman === 1 && (
-              <Link href="/jana/" className="kad-dok kad-baharu" aria-disabled={saya.baki.jumlah <= 0}>
+              <Link href="/jana/" className="kad-dok kad-baharu" aria-disabled={!bolehJana(saya, 1)}>
                 <Maskot pose="membentang" lebar={130} hiasan />
                 Jana bahan baharu
               </Link>

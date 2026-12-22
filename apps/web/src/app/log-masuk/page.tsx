@@ -13,6 +13,12 @@ import { Logo } from '../../komponen/Rangka.tsx'
 /** Laluan relatif sahaja, sama seperti semakan di API. */
 const selamat = (k: string | null) => (k && /^\/(?![/\\])[^\s\\]*$/.test(k) ? k : '/')
 
+/** Kod rujukan: `?ruj=` terus, atau yang terbawa dalam `kembali` (pelawat belum log masuk yang dihantar dari /?ruj=KOD). */
+function kodRuj(q: URLSearchParams, kembali: string): string | null {
+  const k = q.get('ruj') ?? new URL(kembali, 'http://x').searchParams.get('ruj')
+  return k && /^[A-Za-z0-9]{4,16}$/.test(k) ? k : null
+}
+
 const LogoGoogle = () => (
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
     <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />
@@ -25,6 +31,7 @@ const LogoGoogle = () => (
 function LogMasuk() {
   const q = useSearchParams()
   const kembali = selamat(q.get('kembali'))
+  const ruj = kodRuj(q, kembali)
   const saya = useSaya({ tanpaAlih: true })
   const router = useRouter()
   const [emel, setEmel] = useState('cikgu@moe-dl.edu.my')
@@ -65,11 +72,11 @@ function LogMasuk() {
                 <p className="redup" style={{ margin: '12px 0 20px' }}>
                   Gunakan akaun DELIMa anda (<strong style={{ color: 'var(--dakwat)' }}>@moe-dl.edu.my</strong>) atau akaun Google peribadi.
                 </p>
-                <a className="btn btn-garis btn-penuh" style={{ minHeight: 60, fontSize: 18, color: 'var(--dakwat)' }} href={pautanGoogle(kembali)}>
+                <a className="btn btn-garis btn-penuh" style={{ minHeight: 60, fontSize: 18, color: 'var(--dakwat)' }} href={pautanGoogle(kembali, ruj)}>
                   <LogoGoogle /> Log masuk dengan Google
                 </a>
                 {DEV_LOGIN && (
-                  <form style={{ marginTop: 14, display: 'grid', gap: 8 }} onSubmit={(e) => { e.preventDefault(); window.location.assign(pautanDev(emel, 'Aina binti Rahman', kembali)) }}>
+                  <form style={{ marginTop: 14, display: 'grid', gap: 8 }} onSubmit={(e) => { e.preventDefault(); window.location.assign(pautanDev(emel, 'Aina binti Rahman', kembali, ruj)) }}>
                     <label className="kecil redup" htmlFor="emel-dev">Pembangunan sahaja: log masuk tanpa Google</label>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <input id="emel-dev" className="input" type="email" value={emel} onChange={(e) => setEmel(e.target.value)} required />

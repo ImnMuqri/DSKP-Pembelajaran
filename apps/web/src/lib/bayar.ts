@@ -1,0 +1,78 @@
+import { PELAN, PERCUMA, type BakiSet, type Bulan, type IdPelan, type Pengguna, type Produk, type RingkasanPelan } from '@bahan/kongsi'
+import { RalatApi } from './api.ts'
+
+/** Wang sentiasa sebagai "RM14.90". Sen ialah integer, jadi tiada pembundaran. */
+export const rm = (sen: number): string => `RM${Math.floor(sen / 100)}.${String(sen % 100).padStart(2, '0')}`
+
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis']
+
+/** "22 Jan 2027" mengikut waktu Malaysia (UTC+8), atau "22 Jan" jika `pendek`. */
+export function tarikhBM(iso: string, pendek = false): string {
+  const d = new Date(new Date(iso).getTime() + 8 * 3_600_000)
+  const s = `${d.getUTCDate()} ${BULAN_PENDEK[d.getUTCMonth()]}`
+  return pendek ? s : `${s} ${d.getUTCFullYear()}`
+}
+
+/** Produk daripada `?produk=cikgu_plus|pek&cara=auto|prabayar&bulan=1|3|12`. Yang tidak sah atau belum tersedia ialah null. */
+export function produkDariQuery(q: URLSearchParams): Produk | null {
+  const p = q.get('produk')
+  if (p === 'pek') return { jenis: 'pek' }
+  if (p !== 'cikgu_plus' && p !== 'ibu_bapa_plus') return null
+  if (!PELAN[p].tersedia) return null
+  const cara = q.get('cara') ?? 'auto'
+  if (cara === 'auto') return { jenis: 'pelan', pelan: p, cara: 'auto' }
+  if (cara !== 'prabayar') return null
+  const bulan = Number(q.get('bulan'))
+  return bulan === 1 || bulan === 3 || bulan === 12 ? { jenis: 'pelan', pelan: p, cara: 'prabayar', bulan } : null
+}
+
+export function keQueryProduk(p: Produk): URLSearchParams {
+  if (p.jenis === 'pek') return new URLSearchParams({ produk: 'pek' })
+  const q = new URLSearchParams({ produk: p.pelan, cara: p.cara })
+  if (p.cara === 'prabayar') q.set('bulan', String(p.bulan))
+  return q
+}
+
+/**
+ * Teks meter. Tajuk ialah set pelan bulan ini (bulanan + dibawa). Pek kredit dan set rujukan (kekal) di dalam cip.
+ * Akaun percuma (tiada pelan atau pek berbayar) menunjukkan "x daripada 3".
+ */
+export function teksMeter(b: BakiSet, _pelan: RingkasanPelan | null): { tajuk: string; cip: string[] } {
+  if (!b.bulanan && !b.blok.berbayar) return { tajuk: `${b.jumlah} daripada ${PERCUMA.set} set percuma`, cip: [] }
+  if (!b.bulanan) return { tajuk: `${b.jumlah} set lagi`, cip: [`Pek kredit ${b.kekal}`] }
+  return {
+    tajuk: `${b.bulanan.baki + b.dibawa} set lagi bulan ini`,
+    cip: [`Bulanan ${b.bulanan.baki}/${b.bulanan.diberi}`, `Dibawa ${b.dibawa}`, `Pek kredit ${b.kekal}`],
+  }
+}
+
+/** Boleh jana `kos` set sekarang: baki set mencukupi dan had keselamatan harian belum dilepasi. */
+export const bolehJana = (p: Pick<Pengguna, 'baki' | 'hadHarian'>, kos: number): boolean =>
+  p.baki.jumlah >= kos && p.hadHarian.guna + kos <= p.hadHarian.had
+
+export type KodKuota = 'set_habis' | 'blok_habis' | 'had_harian'
+/** Kod ralat kuota daripada API (402 set_habis / blok_habis, 429 had_harian), atau null. */
+export function kodKuota(e: unknown): KodKuota | null {
+  if (!(e instanceof RalatApi)) return null
+  const k = e.data.kod
+  return (e.status === 402 && (k === 'set_habis' || k === 'blok_habis')) || (e.status === 429 && k === 'had_harian') ? k : null
+}
+
+export const NAMA_PELAN = (id: IdPelan) => PELAN[id].nama
+
+export interface KatalogPelan {
+  versiHarga: string
+  pengasasBaki: number
+  elaunBulanan: number
+  pek: { set: number; hargaSen: number }
+  pelan: Record<IdPelan, { nama: string; tersedia: boolean; autoSen: number; prabayarSen: Record<Bulan, number> }>
+}
+export interface Rujukan { kod: string; pautan: string; sertai: number; bonus: number }
+export interface ItemBayar {
+  id: number; status: 'menunggu' | 'dibayar' | 'gagal' | 'dipulangkan'; produk: Produk; amaunSen: number
+  resit: string | null; nota: string | null; kaedah: string | null; dibayarPada: string | null; dicipta: string
+}
+export interface ItemBayarAdmin {
+  id: number; penggunaId: number; emel: string; status: string; jenis: string; produk: Produk; amaunSen: number; kodPromo: string | null
+  resit: string | null; nota: string | null; dibayarPada: string | null; dipulangkanPada: string | null; diciptaPada: string
+}

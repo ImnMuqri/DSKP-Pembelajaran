@@ -7,6 +7,7 @@ import { LABEL_BLOK, type DokumenPenuh, type FormatFail, type Salinan } from '@b
 import { RalatApi, api, mesejRalat } from '../../lib/api.ts'
 import { PILIHAN_EKSPORT, RalatMesra, tungguEksport, type JawapanEksport } from '../../lib/eksport.ts'
 import { usePenyimpan } from '../../lib/guna-penyimpan.ts'
+import { kodKuota } from '../../lib/bayar.ts'
 import { useDokumen } from '../../lib/kueri.ts'
 import { tetap, type Penyimpan, type StatusSimpan } from '../../lib/simpan.ts'
 import { alihBlok, bolehAlih, cariBlok, gantiBlok, padamBlok } from '../../lib/sunting.ts'
@@ -17,6 +18,7 @@ import { Pratonton } from '../../komponen/Pratonton.tsx'
 import { BungkusBlok, type TindakanBlok } from '../../komponen/editor/BlokEditor.tsx'
 import { DialogKonflik, DialogNama, DialogPadam } from '../../komponen/editor/DialogDokumen.tsx'
 import { DialogLapor, PanelTepi } from '../../komponen/editor/PanelTepi.tsx'
+import { SetHabis } from '../../komponen/SetHabis.tsx'
 
 const LABEL_STATUS: Record<StatusSimpan, string> = {
   disimpan: 'Disimpan',
@@ -51,8 +53,17 @@ function useTindakan(d: DokumenPenuh, p: Penyimpan) {
   const qc = useQueryClient()
   const router = useRouter()
   const [notis, setNotis] = useState<Notis | null>(null)
+  const [habis, setHabis] = useState<'set_habis' | 'blok_habis' | null>(null)
+  const tutupHabis = useCallback(() => setHabis(null), [])
   const laluan = `/v1/generations/${encodeURIComponent(d.id)}`
-  const onError = (e: unknown) => setNotis({ teks: mesej(e), ralat: true })
+  const onError = (e: unknown) => {
+    // 402: set atau jana semula percuma sudah habis, jadi tawarkan jalan keluar. Had harian (429) kekal sebagai notis.
+    const k = kodKuota(e)
+    if (k === 'set_habis' || k === 'blok_habis') {
+      setHabis(k)
+      void qc.invalidateQueries({ queryKey: ['saya'] })
+    } else setNotis({ teks: mesej(e), ralat: true })
+  }
   const onMutate = () => setNotis(null)
 
   // Blok yang diminta dijana semula bersama kandungan asalnya, untuk mengetahui sama ada ia berjaya.
@@ -118,7 +129,7 @@ function useTindakan(d: DokumenPenuh, p: Penyimpan) {
     qc.setQueryData<DokumenPenuh>(['dokumen', d.id], (x) => x && { ...x, tajuk })
     void qc.invalidateQueries({ queryKey: ['senarai'] })
   }
-  return { notis, jana, muatTurun, gandakan, padam, namakan }
+  return { notis, jana, muatTurun, gandakan, padam, namakan, habis, tutupHabis }
 }
 
 type DialogBuka = 'nama' | 'lapor' | 'padam' | 'padamBlok' | null
@@ -126,7 +137,7 @@ type DialogBuka = 'nama' | 'lapor' | 'padam' | 'padamBlok' | null
 function Editor({ d }: { d: DokumenPenuh }) {
   const p = usePenyimpan(d)!
   const dok = p.kandungan
-  const { notis, jana, muatTurun, gandakan, padam, namakan } = useTindakan(d, p)
+  const { notis, jana, muatTurun, gandakan, padam, namakan, habis, tutupHabis: tutupHabisKuota } = useTindakan(d, p)
   const [salinan, setSalinan] = useState<Salinan>('murid')
   const [pilihan, setPilihan] = useState<string | null>(null)
   const [sunting, setSunting] = useState(false)
@@ -219,6 +230,7 @@ function Editor({ d }: { d: DokumenPenuh }) {
         <PanelTepi d={d} dok={dok} onLapor={() => setDialog('lapor')} onPilih={kePilihan} />
       </main>
 
+      {habis && <SetHabis kod={habis} tutup={tutupHabisKuota} />}
       {dialog === 'nama' && <DialogNama d={d} tutup={tutupDialog} siap={(x) => { namakan(x); setDialog(null) }} />}
       {dialog === 'lapor' && <DialogLapor id={d.id} blokId={blokPilihan?.id ?? null} tutup={tutupDialog} />}
       {dialog === 'padamBlok' && blokPilihan && (

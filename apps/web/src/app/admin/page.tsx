@@ -6,6 +6,7 @@ import { Suspense, useState } from 'react'
 import { JENIS, LABEL_JENIS, type Jenis, type PerbezaanKurikulum } from '@bahan/kongsi'
 import { api, mesejRalat } from '../../lib/api.ts'
 import { masaLalu } from '../../lib/masa.ts'
+import { Pembayaran } from '../../komponen/AdminBayar.tsx'
 import { Ikon } from '../../komponen/Ikon.tsx'
 import { RalatAiman, Tip } from '../../komponen/Maskot.tsx'
 import { Rangka, RangkaTulang } from '../../komponen/Rangka.tsx'
@@ -166,7 +167,7 @@ function PenggunaanHarian() {
   )
 }
 
-const TAB = { kurikulum: ['Kurikulum', Kurikulum], maklum: ['Maklum balas', MaklumBalas], guna: ['Penggunaan', PenggunaanHarian] } as const
+const TAB = { kurikulum: ['Kurikulum', Kurikulum], maklum: ['Maklum balas', MaklumBalas], guna: ['Penggunaan', PenggunaanHarian], bayar: ['Pembayaran', Pembayaran] } as const
 type Tab = keyof typeof TAB
 
 function IsiAdmin() {

@@ -1,7 +1,8 @@
 'use client'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SUBJEK, type DokumenPenuh, type Jenis, type Pengguna, type PokokKurikulum, type SenaraiDokumen } from '@bahan/kongsi'
 import { RalatApi, api } from './api.ts'
+import type { ItemBayar, KatalogPelan, Rujukan } from './bayar.ts'
 
 export const useSaya = (o: { tanpaAlih?: boolean } = {}) =>
   useQuery({
@@ -47,3 +48,30 @@ export const useSenarai = (t: TapisPustaka) =>
     },
     placeholderData: (lama) => lama,
   })
+
+/** Katalog pelan: awam, jadi tiada lencongan log masuk. Harga mengikut versi harga pengguna. */
+export const usePelanKatalog = () =>
+  useQuery({ queryKey: ['pelan'], queryFn: () => api<KatalogPelan>('/v1/pelan', { tanpaAlih: true }), staleTime: 60_000 })
+
+export const useRujukan = () => useQuery({ queryKey: ['rujukan'], queryFn: () => api<Rujukan>('/v1/rujukan') })
+
+export const useSejarahBayar = () => useQuery({ queryKey: ['bayar', 'sejarah'], queryFn: () => api<ItemBayar[]>('/v1/pembayaran') })
+
+/** Kemas kini kad: belian baharu, kemudian ke halaman bayar CHIP. */
+export function useKemasKad() {
+  return useMutation({
+    mutationFn: () => api<{ urlBayar: string }>('/v1/langganan/kad', { kaedah: 'POST', badan: {} }),
+    onSuccess: ({ urlBayar }) => window.location.assign(urlBayar),
+  })
+}
+
+export function useBatalLangganan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<Pengguna['pelan']>('/v1/langganan/batal', { kaedah: 'POST', badan: {} }),
+    onSuccess: (pelan) => {
+      qc.setQueryData<Pengguna>(['saya'], (x) => x && { ...x, pelan })
+      void qc.invalidateQueries({ queryKey: ['saya'] })
+    },
+  })
+}
