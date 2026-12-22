@@ -122,4 +122,128 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
       )`,
     ],
   },
+  {
+    nama: '002-pelan',
+    sql: [
+      `ALTER TABLE pengguna
+        ADD COLUMN kod_rujukan CHAR(8) NULL AFTER onboarding_pada,
+        ADD COLUMN dirujuk_oleh INT NULL AFTER kod_rujukan,
+        ADD UNIQUE KEY uk_kod_rujukan (kod_rujukan),
+        ADD CONSTRAINT fk_dirujuk_oleh FOREIGN KEY (dirujuk_oleh) REFERENCES pengguna(id) ON DELETE SET NULL`,
+      `ALTER TABLE kerja
+        MODIFY dokumen_id CHAR(16) NULL,
+        MODIFY jenis ENUM('jana','jana_blok','eksport','emel') NOT NULL,
+        MODIFY lorong ENUM('jana','eksport','emel') NOT NULL`,
+      `CREATE TABLE langganan (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        pengguna_id INT NOT NULL,
+        pelan ENUM('cikgu_plus','ibu_bapa_plus') NOT NULL,
+        cara ENUM('auto','prabayar') NOT NULL,
+        status ENUM('aktif','batal','gagal_bayar','tamat') NOT NULL DEFAULT 'aktif',
+        mula_pada DATETIME(3) NOT NULL, tamat_pada DATETIME(3) NOT NULL,
+        elaun_seterusnya DATETIME(3) NULL, cuba_semula_pada DATETIME(3) NULL,
+        token_chip VARCHAR(100) NULL, kad_akhir4 CHAR(4) NULL,
+        pengasas BOOLEAN NOT NULL DEFAULT FALSE, versi_harga VARCHAR(20) NULL, harga_kunci_sen INT NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        dikemas_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        KEY ix_pengguna (pengguna_id, status),
+        KEY ix_elaun (status, elaun_seterusnya),
+        KEY ix_tamat (status, tamat_pada),
+        FOREIGN KEY (pengguna_id) REFERENCES pengguna(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE pembayaran (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        pengguna_id INT NOT NULL, langganan_id INT NULL,
+        chip_id VARCHAR(64) NULL, produk JSON NOT NULL,
+        jenis ENUM('pelan','pek','pembaharuan') NOT NULL,
+        jumlah_sen INT NOT NULL, kod_promo VARCHAR(40) NULL, kaedah VARCHAR(40) NULL,
+        status ENUM('menunggu','dibayar','gagal','dipulangkan') NOT NULL DEFAULT 'menunggu',
+        no_resit VARCHAR(20) NULL, kunci_unik VARCHAR(80) NULL,
+        mula_pada DATETIME(3) NULL, tamat_pada DATETIME(3) NULL,
+        dibayar_pada DATETIME(3) NULL, dipulangkan_pada DATETIME(3) NULL, respons_chip JSON NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        dikemas_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uk_chip (chip_id),
+        UNIQUE KEY uk_resit (no_resit),
+        UNIQUE KEY uk_kunci (kunci_unik),
+        KEY ix_pengguna (pengguna_id, dicipta_pada),
+        FOREIGN KEY (pengguna_id) REFERENCES pengguna(id) ON DELETE CASCADE,
+        FOREIGN KEY (langganan_id) REFERENCES langganan(id)
+      )`,
+      `CREATE TABLE kantung (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        pengguna_id INT NOT NULL,
+        unit ENUM('set','blok') NOT NULL,
+        diberi INT NOT NULL, baki INT NOT NULL,
+        sumber ENUM('percuma','elaun','pek','rujukan','pulang','admin') NOT NULL,
+        luput_pada DATETIME(3) NULL,
+        rujukan VARCHAR(80) NULL, nota VARCHAR(200) NULL, kunci_unik VARCHAR(80) NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        dikemas_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uk_kunci (kunci_unik),
+        KEY ix_guna (pengguna_id, unit, luput_pada),
+        KEY ix_luput (luput_pada),
+        FOREIGN KEY (pengguna_id) REFERENCES pengguna(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE lejar (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        pengguna_id INT NOT NULL, kantung_id INT NOT NULL,
+        jumlah INT NOT NULL,
+        sebab ENUM('beri','guna','pulang','luput','pelarasan') NOT NULL,
+        dokumen_id CHAR(16) NULL, kerja_id BIGINT NULL,
+        nota VARCHAR(200) NULL, kunci_unik VARCHAR(80) NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uk_kunci (kunci_unik),
+        KEY ix_pengguna (pengguna_id, id),
+        KEY ix_dokumen (dokumen_id),
+        KEY ix_kerja (kerja_id),
+        FOREIGN KEY (pengguna_id) REFERENCES pengguna(id) ON DELETE CASCADE,
+        FOREIGN KEY (kantung_id) REFERENCES kantung(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE kod_promo (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        kod VARCHAR(40) NOT NULL,
+        pelan ENUM('cikgu_plus','ibu_bapa_plus') NOT NULL,
+        harga_bulan_pertama_sen INT NOT NULL,
+        tamat_pada DATETIME(3) NULL, had_guna INT NULL, kiraan_guna INT NOT NULL DEFAULT 0,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        dikemas_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uk_kod (kod)
+      )`,
+      `CREATE TABLE kod_promo_guna (
+        kod_promo_id INT NOT NULL, pengguna_id INT NOT NULL, pembayaran_id BIGINT NOT NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (kod_promo_id, pengguna_id),
+        UNIQUE KEY uk_pembayaran (pembayaran_id),
+        FOREIGN KEY (kod_promo_id) REFERENCES kod_promo(id),
+        FOREIGN KEY (pengguna_id) REFERENCES pengguna(id) ON DELETE CASCADE,
+        FOREIGN KEY (pembayaran_id) REFERENCES pembayaran(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE pengasas (
+        pengguna_id INT PRIMARY KEY,
+        nombor INT NOT NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uk_nombor (nombor),
+        FOREIGN KEY (pengguna_id) REFERENCES pengguna(id) ON DELETE CASCADE
+      )`,
+      // Pengguna sedia ada: kantung percuma (3 set, 10 blok, tidak luput), sekali sahaja, dengan baris lejar 'beri'.
+      `INSERT INTO kantung (pengguna_id, unit, diberi, baki, sumber, luput_pada, kunci_unik)
+        SELECT id, 'set', 3, 3, 'percuma', NULL, CONCAT('percuma:', id) FROM pengguna`,
+      `INSERT INTO kantung (pengguna_id, unit, diberi, baki, sumber, luput_pada, kunci_unik)
+        SELECT id, 'blok', 10, 10, 'percuma', NULL, CONCAT('percuma:', id, ':blok') FROM pengguna`,
+      `INSERT INTO lejar (pengguna_id, kantung_id, jumlah, sebab)
+        SELECT pengguna_id, id, diberi, 'beri' FROM kantung WHERE sumber = 'percuma'`,
+      // Kod rujukan 8 aksara daripada abjad tanpa aksara yang mengelirukan (tiada 0, O, 1, I, L).
+      `UPDATE pengguna SET kod_rujukan = CONCAT(
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1),
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1),
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1),
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1),
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1),
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1),
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1),
+        SUBSTRING('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + FLOOR(RAND() * 31), 1)
+      ) WHERE kod_rujukan IS NULL`,
+    ],
+  },
 ]
