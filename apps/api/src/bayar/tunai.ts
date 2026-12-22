@@ -115,7 +115,7 @@ async function lunaskan(c: Tx, id: number, b: BelianChip, kini: Date): Promise<'
       tamat = tambahBulan(new Date(lanjut.jangkar_pada), bulanBaru)
       await laksana(
         c,
-        `UPDATE langganan SET cara=?, status='aktif', tamat_pada=?, bulan_dibayar=?, cuba_semula_pada=NULL, token_chip=?, kad_akhir4=?,
+        `UPDATE langganan SET cara=?, status='aktif', tamat_pada=?, bulan_dibayar=?, cuba_semula_pada=NULL, dibatalkan_pada=NULL, token_chip=?, kad_akhir4=?,
           pengasas=?, versi_harga=?, harga_kunci_sen=?, harga_sen=? WHERE id=?`,
         [produk.cara, tamat, bulanBaru, token, kad, pengasas, versi, hargaKunci, harga, langgananId],
       )
@@ -193,43 +193,53 @@ async function sambungPembaharuan(c: Tx, p: Baris, produk: Produk, b: BelianChip
   await satu(c, 'SELECT id FROM pengguna WHERE id=? FOR UPDATE', [penggunaId])
   const l = await satu(c, 'SELECT * FROM langganan WHERE id=? FOR UPDATE', [p.langganan_id])
   if (!l) return null
-  const sambung = l.status !== 'tamat'
-  const batal = l.status === 'batal' || Boolean(l.dibatalkan_pada)
-  const pengasas = sambung && Boolean(l.pengasas)
-  const versi = (l.versi_harga as string | null) ?? VERSI_HARGA_PELANCARAN
-  const harga = hargaSen(produk, versi)
-  const hargaKunci = pengasas ? harga : null
-  // Kad baharu (bukan caj token) menjadi token berulang yang baharu.
-  const token = b.tokenBerulang ? b.id : l.token_chip
-  const kad = b.tokenBerulang ? b.kadAkhir4 : l.kad_akhir4
-  const status = batal ? 'batal' : 'aktif'
+  // Baris yang sudah ditutup: jika pengguna kini ada rantaian semasa lain (cth. membeli pas selepas itu), bayaran ini menyambung
+  // rantaian itu. Hanya jika tiada yang semasa, rantaian baharu dimulakan. Tidak pernah dua rantaian hidup.
+  const t = l.status !== 'tamat'
+    ? l
+    : await satu(c, `SELECT * FROM langganan WHERE pengguna_id=? AND ${SYARAT_SEMASA} ORDER BY tamat_pada DESC, id DESC LIMIT 1 FOR UPDATE`, [penggunaId, kini])
+  // Pembatalan yang dibuat sebelum bayaran ini dicipta (atau status batal) dihormati; pembatalan lama yang sudah dibatalkan oleh
+  // pembelian semula dibersihkan di lunaskan.
+  const dibatalSelepas = (r: Baris) => Boolean(r.dibatalkan_pada) && new Date(r.dibatalkan_pada).getTime() > new Date(p.dicipta_pada).getTime()
   const rujukan = rujukanBayar(Number(p.id))
+  const versi = ((t ?? l).versi_harga as string | null) ?? VERSI_HARGA_PELANCARAN
+  const harga = hargaSen(produk, versi)
 
-  if (!sambung) {
+  if (!t) {
+    const status = l.status === 'batal' || dibatalSelepas(l) ? 'batal' : 'aktif'
     const tamat = tambahBulan(kini, 1)
+    const token = b.tokenBerulang ? b.id : l.token_chip
+    const kad = b.tokenBerulang ? b.kadAkhir4 : l.kad_akhir4
     const h = await laksana(
       c,
       `INSERT INTO langganan (pengguna_id, pelan, cara, status, mula_pada, tamat_pada, jangkar_pada, bulan_dibayar, elaun_n, elaun_seterusnya,
         token_chip, kad_akhir4, pengasas, versi_harga, harga_sen, dibatalkan_pada) VALUES (?,?, 'auto', ?, ?,?,?, 1, 0, ?, ?,?, FALSE, ?,?,?)`,
-      [penggunaId, l.pelan, status, kini, tamat, kini, kini, token, kad, versi, harga, l.dibatalkan_pada],
+      [penggunaId, l.pelan, status, kini, tamat, kini, kini, token, kad, versi, harga, status === 'batal' ? l.dibatalkan_pada : null],
     )
     await beriElaunTerlaku(c, h.insertId, kini, rujukan)
     return { langgananId: h.insertId, mula: kini, tamat, nota: null }
   }
 
-  const mula = new Date(l.tamat_pada)
-  const bulanBaru = Number(l.bulan_dibayar) + 1
-  const tamat = tambahBulan(new Date(l.jangkar_pada), bulanBaru)
-  const sudahDibayar = p.mula_pada && new Date(p.mula_pada).getTime() !== mula.getTime()
+  const pengasas = Boolean(t.pengasas)
+  const hargaKunci = pengasas ? harga : null
+  // Kad baharu (bukan caj token) menjadi token berulang yang baharu, hanya pada rantaian auto.
+  const kadBaharu = b.tokenBerulang && t.cara === 'auto'
+  const token = kadBaharu ? b.id : t.token_chip
+  const kad = kadBaharu ? b.kadAkhir4 : t.kad_akhir4
+  const status = t.status === 'batal' || dibatalSelepas(t) ? 'batal' : 'aktif'
+  const mula = new Date(t.tamat_pada)
+  const bulanBaru = Number(t.bulan_dibayar) + 1
+  const tamat = tambahBulan(new Date(t.jangkar_pada), bulanBaru)
+  const sudahDibayar = Number(t.id) !== Number(l.id) || (p.mula_pada && new Date(p.mula_pada).getTime() !== mula.getTime())
   await laksana(
     c,
     `UPDATE langganan SET status=?, tamat_pada=?, bulan_dibayar=?, cuba_semula_pada=NULL, token_chip=?, kad_akhir4=?,
       pengasas=?, harga_kunci_sen=?, harga_sen=? WHERE id=?`,
-    [status, tamat, bulanBaru, token, kad, pengasas, hargaKunci, harga, l.id],
+    [status, tamat, bulanBaru, token, kad, pengasas, hargaKunci, harga, t.id],
   )
-  await beriElaunTerlaku(c, Number(l.id), kini, rujukan)
+  await beriElaunTerlaku(c, Number(t.id), kini, rujukan)
   return {
-    langgananId: Number(l.id), mula, tamat,
+    langgananId: Number(t.id), mula, tamat,
     nota: sudahDibayar ? 'Tempoh ini sudah dibayar sebelum ini: tempoh seterusnya disambung.' : null,
   }
 }

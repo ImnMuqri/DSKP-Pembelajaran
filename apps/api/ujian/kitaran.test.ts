@@ -264,6 +264,53 @@ describe('sapuan: pembaharuan', () => {
     expect((await langganan(p.id)).at(-1)!.status).toBe('tamat')
   })
 
+  it('batal lalu langgan semula: pembaharuan seterusnya kekal aktif', async () => {
+    const caj = vi.spyOn(pintu, 'caj')
+    const p = await pelanggan('semula@contoh.my', AUTO)
+    expect((await app.inject({ method: 'POST', url: '/v1/langganan/batal', cookies: { sesi: p.sesi } })).statusCode).toBe(200)
+    expect((await l1(p.id)).dibatalkan_pada).not.toBeNull()
+    await beliBayar(p.sesi, AUTO)
+    let l = await l1(p.id)
+    expect(l).toMatchObject({ status: 'aktif', dibatalkan_pada: null })
+    const tamat = new Date(l.tamat_pada)
+    expect(tamat.getTime()).toBe(tambahBulan(p.mula, 2).getTime())
+    expect((await sapu(tamat)).caj).toBe(1)
+    l = await l1(p.id)
+    expect(l.status).toBe('aktif')
+    expect(new Date(l.tamat_pada).getTime()).toBe(tambahBulan(p.mula, 3).getTime())
+    expect(caj).toHaveBeenCalledTimes(1)
+  })
+
+  it('gagal_bayar, kad dibuka, pas dibeli, kad dibayar: satu rantaian semasa, disambung sebulan', async () => {
+    const p = await pelanggan('rantai@contoh.my', AUTO)
+    pintu.gagalkanCajSeterusnya()
+    await sapu(p.tamat)
+    expect((await l1(p.id)).status).toBe('gagal_bayar')
+    const kad = await app.inject({ method: 'POST', url: '/v1/langganan/kad', cookies: { sesi: p.sesi } })
+    expect(kad.statusCode, kad.body).toBe(200)
+    const kadBaris = (await bayaranBaharu(p.langgananId)).at(-1)!
+    // Beli pas selepas tempoh bertangguh tamat: baris gagal_bayar ditutup, rantaian baharu bermula.
+    const kemudian = new Date(p.tamat.getTime() + HARI)
+    const r = await app.inject({ method: 'POST', url: '/v1/pembayaran', cookies: { sesi: p.sesi }, payload: { produk: pas(1) } })
+    expect(r.statusCode, r.body).toBe(200)
+    const cp = await chipId(r.json<{ id: number }>().id)
+    pintu.tanda(cp, 'paid')
+    await tunaikan({ pool, pintu }, cp, kemudian)
+    expect((await langganan(p.id)).map((x) => x.status)).toEqual(['tamat', 'aktif'])
+    // Kad dibayar kemudian: tidak mencipta rantaian kedua.
+    pintu.tanda(String(kadBaris.chip_id), 'paid')
+    await tunaikan({ pool, pintu }, String(kadBaris.chip_id), new Date(kemudian.getTime() + HARI))
+    const semua = await langganan(p.id)
+    expect(semua.filter((x) => x.status !== 'tamat')).toHaveLength(1)
+    expect(semua).toHaveLength(2)
+    const hidup = semua[1]!
+    expect(hidup).toMatchObject({ cara: 'prabayar', bulan_dibayar: 2 })
+    expect(new Date(hidup.tamat_pada).getTime()).toBe(tambahBulan(new Date(hidup.jangkar_pada), 2).getTime())
+    const baris = await satu(pool, 'SELECT nota, langganan_id FROM pembayaran WHERE id=?', [kadBaris.id])
+    expect(baris!.nota).toContain('sudah dibayar')
+    expect(Number(baris!.langganan_id)).toBe(Number(hidup.id))
+  })
+
   it('satu langganan yang ralat tidak menghentikan yang lain', async () => {
     const a = await pelanggan('a@contoh.my', AUTO)
     const b = await pelanggan('b@contoh.my', AUTO)
