@@ -274,4 +274,13 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
       `UPDATE langganan SET jangkar_pada = mula_pada, bulan_dibayar = GREATEST(1, TIMESTAMPDIFF(MONTH, mula_pada, tamat_pada))`,
     ],
   },
+  {
+    nama: '006-kunci-emel',
+    sql: [
+      // Satu e-mel bagi setiap peristiwa: kunci_unik hanya unik dalam lorong emel (eksport mengulang cincangan yang sama).
+      `ALTER TABLE kerja
+        ADD COLUMN kunci_emel CHAR(64) AS (IF(lorong = 'emel', kunci_unik, NULL)) STORED,
+        ADD UNIQUE KEY uk_kunci_emel (kunci_emel)`,
+    ],
+  },
 ]

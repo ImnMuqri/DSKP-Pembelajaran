@@ -110,7 +110,7 @@ export const gantiBlok = (d: Dokumen, baru: Blok): Dokumen => ({
 })
 
 export async function janaDokumen(ktx: KonteksPekerja, kerja: Kerja) {
-  const d = await muatDokumen(ktx.pool, kerja.dokumen_id, null)
+  const d = await muatDokumen(ktx.pool, kerja.dokumen_id!, null)
   if (!d || d.status === 'done') return
   const k = await binaKonteks(ktx, d)
   const p = d.permintaan
@@ -160,7 +160,7 @@ export async function janaDokumen(ktx: KonteksPekerja, kerja: Kerja) {
 /** Tulis semula satu blok atas permintaan guru, kemudian gantikan blok itu dalam versi terkini dokumen. */
 export async function janaSemulaBlok(ktx: KonteksPekerja, kerja: Kerja) {
   const { blokId, nota } = kerja.muatan as { blokId: string; nota?: string }
-  const d = await muatDokumen(ktx.pool, kerja.dokumen_id, null)
+  const d = await muatDokumen(ktx.pool, kerja.dokumen_id!, null)
   const lama = d?.kandungan && semuaBlok(d.kandungan).find((b) => b.id === blokId)
   if (!d || !lama) return
   const k = await binaKonteks(ktx, d)

@@ -5,11 +5,12 @@ export const MAKS_CUBAAN = 3
 /** Kerja yang tidak berdenyut selama ini dianggap pekerjanya telah mati. */
 export const MINIT_TERGANTUNG = 5
 
-export type Lorong = 'jana' | 'eksport'
+export type Lorong = 'jana' | 'eksport' | 'emel'
 export interface Kerja {
   id: number
-  dokumen_id: string
-  jenis: 'jana' | 'jana_blok' | 'eksport'
+  /** Null bagi kerja emel. */
+  dokumen_id: string | null
+  jenis: 'jana' | 'jana_blok' | 'eksport' | 'emel'
   lorong: Lorong
   muatan: Record<string, any>
   cubaan: number

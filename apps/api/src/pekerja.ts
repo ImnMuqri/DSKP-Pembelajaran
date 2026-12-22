@@ -10,6 +10,7 @@ import { penulisContoh } from './pekerja/penulis-contoh.ts'
 import { muatKamus } from './pekerja/penyemak.ts'
 import { Prompt } from './pekerja/prompt.ts'
 import { pengendaliEksport } from './render/eksport.ts'
+import { penghantarLog, penghantarResend } from './emel/resend.ts'
 import { PemaparPdf } from './render/pdf.ts'
 import { binaStoran } from './storan.ts'
 
@@ -34,6 +35,7 @@ const ktx: KonteksPekerja = {
   kamus: muatKamus(resolve(import.meta.dirname, '../../../data/bahasa/perkataan.txt')),
   versiPrompt: prompt.versi,
   eksport: pengendaliEksport(pdf),
+  penghantar: konfig.resend ? penghantarResend(konfig.resend) : penghantarLog(log),
 }
 log.info({ penulis: ktx.penulis.model, prompt: prompt.versi, serentak: konfig.serentak }, 'pekerja bermula')
 const gelung = mulaGelung(ktx, konfig.serentak)

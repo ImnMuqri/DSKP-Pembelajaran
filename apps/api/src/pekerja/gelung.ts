@@ -4,6 +4,8 @@ import type { Konfig } from '../konfig.ts'
 import { hariIni, pulangKuota, pulangKuotaBlok } from '../kuota.ts'
 import type { Storan } from '../storan.ts'
 import { json, laksana, satu } from '../db/pangkalan.ts'
+import { hantarEmel } from '../emel/baris.ts'
+import type { Penghantar } from '../emel/resend.ts'
 import { pulang } from '../lejar.ts'
 import { denyut, pulihTergantung, tandaGagal, tandaSelesai, tuntut, type KesanGagal, type Kerja, type Lorong } from './baris.ts'
 import { janaDokumen, janaSemulaBlok } from './jana.ts'
@@ -26,6 +28,8 @@ export interface KonteksPekerja {
   kamus: Kamus
   versiPrompt: string
   log: Log
+  /** Penghantar e-mel (Resend, atau log tanpa kunci). */
+  penghantar?: Penghantar
   /** Pengendali eksport dipasang oleh modul render. */
   eksport?: (ktx: KonteksPekerja, k: Kerja) => Promise<void>
 }
@@ -37,6 +41,7 @@ const PENGENDALI: Record<Kerja['jenis'], (ktx: KonteksPekerja, k: Kerja) => Prom
     if (!ktx.eksport) throw new Error('Eksport belum dipasang pada pekerja ini.')
     await ktx.eksport(ktx, k)
   },
+  emel: hantarEmel,
 }
 
 /** Mesej yang guru lihat apabila janaan gagal. Butiran teknikal kekal dalam log dan jadual kerja. */
@@ -44,6 +49,8 @@ const MESEJ_GAGAL = 'Maaf, bahan ini tidak dapat disiapkan. Kuota cikgu tidak di
 
 export function kesanGagal(ktx: Pick<KonteksPekerja, 'pool'>): KesanGagal {
   return async (k) => {
+    // Kerja emel tiada dokumen dan tiada kuota untuk dipulangkan.
+    if (k.dokumen_id === null) return
     if (k.jenis === 'jana') {
       await laksana(ktx.pool, `UPDATE dokumen SET status='failed', ralat=?, peringkat=NULL, butiran_peringkat=NULL WHERE id=? AND status <> 'done'`, [MESEJ_GAGAL, k.dokumen_id])
       // Dokumen yang sudah siap (pekerja mati sebelum kerja ditanda selesai) tidak dipulangkan apa-apa.

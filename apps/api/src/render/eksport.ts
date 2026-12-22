@@ -19,7 +19,7 @@ export const JENIS_KANDUNGAN: Record<FormatFail, string> = {
 export function pengendaliEksport(pdf: PemaparPdf) {
   return async (ktx: KonteksPekerja, k: Kerja) => {
     const { format, salinan } = k.muatan as { format: FormatFail; salinan: Salinan }
-    const d = await muatDokumen(ktx.pool, k.dokumen_id, null)
+    const d = await muatDokumen(ktx.pool, k.dokumen_id!, null)
     if (!d?.kandungan || d.status !== 'done') return
     const hash = hashEksport(d, format, salinan)
     const meta: MetaCetak = { permintaan: d.permintaan, sekolah: d.sekolah, sp: d.sp }

@@ -1,10 +1,11 @@
-import { ELAUN_BULANAN, HAD_PENGASAS, PEK, VERSI_HARGA_PELANCARAN, hargaSen, type Produk } from '@bahan/kongsi'
+import { ELAUN_BULANAN, HAD_PENGASAS, PEK, PELAN, VERSI_HARGA_PELANCARAN, hargaSen, labelProduk, type Produk } from '@bahan/kongsi'
+import { barisEmel } from '../emel/baris.ts'
 import { json, laksana, pilih, satu, transaksi, type Baris } from '../db/pangkalan.ts'
 import type { Konteks } from '../http.ts'
 import { hariIni } from '../kuota.ts'
 import { beriKantung } from '../lejar.ts'
 import { SYARAT_SEMASA } from './akaun.ts'
-import { tambahBulan } from './harga.ts'
+import { tambahBulan, tarikhBM } from './harga.ts'
 import type { BelianChip } from './pintu.ts'
 
 /** Status CHIP yang muktamad. 'error' (percubaan kad gagal) bukan muktamad: pelanggan boleh mencuba lagi pada checkout yang sama. */
@@ -15,16 +16,76 @@ const PERCUBAAN = 5
 export const rujukanBayar = (id: number | string) => `pembayaran:${id}`
 
 /**
- * Kait yang dipanggil DALAM transaksi pemenuhan, hanya pada pemenuhan baharu (bukan ulangan): Tugasan 7 memasukkan
- * baris e-mel resit ke dalam baris kerja menggunakan sambungan transaksi ini. Objek supaya ujian boleh mengintip.
+ * Kait yang dipanggil DALAM transaksi pemenuhan/sapuan, sekali bagi setiap peristiwa. Hanya memasukkan e-mel ke baris kerja
+ * (barisEmel dengan sambungan transaksi ini): tiada rangkaian, kerana ralat di sini membatalkan pemenuhan. Objek supaya
+ * ujian boleh mengintip.
  */
 export const kait = {
-  selepasBayar: async (_c: Tx, _pembayaranId: number): Promise<void> => {},
+  /** Resit bagi setiap bayaran; selamat datang bagi pembelian pelan yang memulakan rantaian baharu (bukan pembaharuan, pek atau lanjutan). */
+  selepasBayar: async (c: Tx, pembayaranId: number): Promise<void> => {
+    const p = await satu(c, 'SELECT * FROM pembayaran WHERE id=?', [pembayaranId])
+    if (!p) return
+    const produk = json<Produk>(p.produk)
+    const l = p.langganan_id == null ? null : await satu(c, 'SELECT * FROM langganan WHERE id=?', [p.langganan_id])
+    const kad = l?.kad_akhir4 ? `Kad berakhir ${l.kad_akhir4}` : p.kaedah ? String(p.kaedah).toUpperCase() : ''
+    const auto = produk.jenis === 'pelan' && produk.cara === 'auto' && l && l.status === 'aktif'
+    const penggunaId = Number(p.pengguna_id)
+    await barisEmel(c, {
+      penggunaId, templat: 'resit', kunciUnik: `emel:resit:${pembayaranId}`,
+      data: {
+        noResit: String(p.no_resit), tarikh: tarikhBM(new Date(p.dibayar_pada)), tajuk: produk.jenis === 'pek' ? 'Pek kredit' : PELAN[produk.pelan].nama,
+        perkara: labelProduk(produk), kaedah: kad, jumlahSen: Number(p.jumlah_sen),
+        seterusnyaSen: auto ? Number(l.harga_sen) : 0, seterusnyaTarikh: auto ? tarikhBM(new Date(l.tamat_pada)) : '',
+      },
+    })
+    // Rantaian baharu: bayaran ini bermula pada sauh langganan. Lanjutan bermula pada tamat tempoh lama (selepas sauh).
+    const baharu = p.jenis !== 'pembaharuan' && produk.jenis === 'pelan' && l && p.mula_pada && new Date(p.mula_pada).getTime() === new Date(l.jangkar_pada).getTime()
+    if (baharu) {
+      await barisEmel(c, {
+        penggunaId, templat: 'selamat_plus', kunciUnik: `emel:selamat_plus:${pembayaranId}`,
+        data: { pelan: PELAN[produk.pelan].nama, hargaSen: Number(l.harga_kunci_sen ?? l.harga_sen ?? hargaSen(produk)), pengasas: l.pengasas ? 1 : 0 },
+      })
+    }
+  },
   /** Peringatan 7 hari sebelum pembaharuan automatik atau pas prabayar tamat. Dipanggil sekali bagi setiap tempoh (kitaran.ts). */
-  peringatan: async (_c: Tx, _a: { langgananId: number; penggunaId: number; jenis: 'auto' | 'prabayar'; tamatPada: Date }): Promise<void> => {},
-  /** Caj pembaharuan gagal kali pertama: Tugasan 7 meminta pelanggan mengemas kini kad. Sekali bagi setiap tempoh. */
-  gagalBayar: async (_c: Tx, _a: { langgananId: number; penggunaId: number; cubaSemulaPada: Date }): Promise<void> => {},
+  peringatan: async (c: Tx, a: { langgananId: number; penggunaId: number; jenis: 'auto' | 'prabayar'; tamatPada: Date }): Promise<void> => {
+    const l = await satu(c, 'SELECT * FROM langganan WHERE id=?', [a.langgananId])
+    if (!l) return
+    const pelan = PELAN[l.pelan as keyof typeof PELAN].nama
+    const tarikh = tarikhBM(a.tamatPada)
+    const tamat = a.tamatPada.toISOString().slice(0, 10)
+    if (a.jenis === 'auto') {
+      const b = await satu(c, `SELECT COALESCE(SUM(baki),0) jumlah FROM kantung WHERE pengguna_id=? AND unit='set' AND sumber='elaun' AND (luput_pada IS NULL OR luput_pada > ?)`, [a.penggunaId, a.tamatPada])
+      await barisEmel(c, {
+        penggunaId: a.penggunaId, templat: 'peringatan_pembaharuan', kunciUnik: `emel:peringatan_pembaharuan:${a.langgananId}:${tamat}`,
+        data: { pelan, tarikh, jumlahSen: Number(l.harga_sen), kad: String(l.kad_akhir4 ?? ''), baki: Number(b?.jumlah ?? 0), bulanDibawa: bulanBerikut(a.tamatPada) },
+      })
+    } else {
+      const versi = (l.versi_harga as string | null) ?? VERSI_HARGA_PELANCARAN
+      const prabayar = (bulan: 3 | 12) => hargaSen({ jenis: 'pelan', pelan: l.pelan, cara: 'prabayar', bulan }, versi)
+      await barisEmel(c, {
+        penggunaId: a.penggunaId, templat: 'pas_tamat', kunciUnik: `emel:pas_tamat:${a.langgananId}:${tamat}`,
+        data: {
+          pelan, tarikh, bulan: Number(l.bulan_dibayar), sen3: prabayar(3), sen12: prabayar(12),
+          jimat12Sen: hargaSen({ jenis: 'pelan', pelan: l.pelan, cara: 'prabayar', bulan: 1 }, versi) * 12 - prabayar(12),
+        },
+      })
+    }
+  },
+  /** Caj pembaharuan gagal kali pertama: meminta pelanggan mengemas kini kad. Sekali bagi setiap tempoh. */
+  gagalBayar: async (c: Tx, a: { langgananId: number; penggunaId: number; cubaSemulaPada: Date }): Promise<void> => {
+    const l = await satu(c, 'SELECT * FROM langganan WHERE id=?', [a.langgananId])
+    if (!l) return
+    await barisEmel(c, {
+      penggunaId: a.penggunaId, templat: 'kad_gagal', kunciUnik: `emel:kad_gagal:${a.langgananId}:${new Date(l.tamat_pada).toISOString().slice(0, 10)}`,
+      data: { pelan: PELAN[l.pelan as keyof typeof PELAN].nama, jumlahSen: Number(l.harga_sen), kad: String(l.kad_akhir4 ?? ''), tarikh: tarikhBM(a.cubaSemulaPada) },
+    })
+  },
 }
+
+const BULAN = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember']
+/** Nama bulan (Malaysia) selepas tarikh itu: elaun bulan ini dibawa ke sana. */
+const bulanBerikut = (d: Date) => BULAN[(new Date(d.getTime() + 8 * 3600_000).getUTCMonth() + 1) % 12]!
 
 const kodRalat = (e: unknown) => (e as { code?: string })?.code
 
