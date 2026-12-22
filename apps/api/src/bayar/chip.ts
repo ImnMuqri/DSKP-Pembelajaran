@@ -26,12 +26,13 @@
  * - Simpan kad tanpa caj: dokumen hanya menunjukkan contoh percubaan percuma dengan `price: 0` + `skip_capture: true`;
  *   kelakuan `skip_capture` tidak dihuraikan. Penggantian kad perlu diuji dalam mod ujian CHIP sebelum bergantung padanya.
  *   Sementara itu, jalan selamat ialah belian berbayar biasa dengan `force_recurring`.
- * - Medan `client.email` pada belian token (dibaca semula oleh `caj` untuk mencipta belian baharu): andaian bahawa balasan
- *   GET belian memulangkan `client.email` seperti objek Purchase lain.
+ * - `caj` menerima e-mel pelanggan daripada pemanggil (tidak membaca semula belian token); belian caj diberi `success_callback`.
  * - Bentuk tepat mesej ralat CHIP: kami hanya memasukkan badan balasan mentah (dipotong) dalam mesej ralat.
  */
 import { constants, createPublicKey, createVerify } from 'node:crypto'
-import type { BelianChip, PintuBayar } from './pintu.ts'
+import { RalatCaj, type BelianChip, type PintuBayar } from './pintu.ts'
+
+export { RalatCaj }
 
 const PANGKALAN = 'https://gate.chip-in.asia/api/v1'
 
@@ -87,13 +88,13 @@ export function chip(k: { brandId: string; rahsia: string; kunciAwam: string }, 
       return peta(await panggil('GET', `/purchases/${encodeURIComponent(id)}/`))
     },
     async caj(tokenId, a) {
-      // CHIP mahu e-mel pelanggan semasa mencipta belian; ambil daripada belian token.
-      const token = await panggil('GET', `/purchases/${encodeURIComponent(tokenId)}/`)
-      const emel: string | undefined = token.client?.email
-      if (!emel) throw new Error('CHIP: belian token tiada e-mel pelanggan')
-      const baru = await panggil('POST', '/purchases/', badanCipta({ ...a, emel }))
-      const dicaj = await panggil('POST', `/purchases/${encodeURIComponent(baru.id)}/charge/`, { recurring_token: tokenId })
-      return peta(dicaj)
+      const baru = await panggil('POST', '/purchases/', { ...badanCipta(a), success_callback: a.urlPanggilan })
+      try {
+        return peta(await panggil('POST', `/purchases/${encodeURIComponent(baru.id)}/charge/`, { recurring_token: tokenId }))
+      } catch (e) {
+        const mesej = e instanceof Error ? e.message : String(e)
+        throw new RalatCaj(mesej, baru.id, mesej.includes('invalid_recurring_token'))
+      }
     },
     sahkanPanggilan(badanMentah, tandatangan) {
       if (!tandatangan) return false

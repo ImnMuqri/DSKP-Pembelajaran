@@ -1,6 +1,6 @@
 import { constants, createSign, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { chip } from '../src/bayar/chip.ts'
+import { RalatCaj, chip } from '../src/bayar/chip.ts'
 import { pintuPalsu } from '../src/bayar/palsu.ts'
 import { bacaKonfig } from '../src/konfig.ts'
 
@@ -17,6 +17,8 @@ function tiruan(balas: unknown, status = 200) {
 }
 const k = { brandId: 'brand-1', rahsia: 'sk_test', kunciAwam }
 const arg = { rujukan: 'B1', amaunSen: 1490, emel: 'a@b.my', produk: 'Cikgu Plus', simpanKad: false, urlBerjaya: 'http://w/ok', urlGagal: 'http://w/gagal', urlPanggilan: 'http://a/cb' }
+
+const argCaj = { rujukan: 'R1', amaunSen: 1490, produk: 'Cikgu Plus', emel: 'a@b.my', urlPanggilan: 'http://a/cb' }
 
 describe('chip', () => {
   it('ciptaBelian menghantar amaun dalam sen dan force_recurring hanya jika simpanKad', async () => {
@@ -37,20 +39,37 @@ describe('chip', () => {
     expect(b).toEqual({ id: 'p1', status: 'paid', amaunSen: 1490, rujukan: 'B1', kaedah: 'visa', tokenBerulang: true, kadAkhir4: '4242', kadTamat: '04/29' })
     expect(t.panggilan[0]!.url).toBe('https://gate.chip-in.asia/api/v1/purchases/p1/')
   })
-  it('caj mencipta belian baharu lalu mengenakan caj dengan token', async () => {
+  function tiruanCaj(gagalCaj?: () => Response | Promise<Response>) {
     const panggilan: { url: string; method: string; body?: any }[] = []
     const f = (async (url: string, init: RequestInit) => {
       panggilan.push({ url: String(url), method: init.method!, body: init.body ? JSON.parse(init.body as string) : undefined })
-      const u = String(url)
-      if (init.method === 'GET') return new Response(JSON.stringify({ id: 'tok', client: { email: 'a@b.my' } }))
-      if (u.endsWith('/charge/')) return new Response(JSON.stringify({ id: 'p2', status: 'paid', reference: 'R1', purchase: { total: 1490 }, transaction_data: {} }))
+      if (String(url).endsWith('/charge/')) return gagalCaj ? gagalCaj() : new Response(JSON.stringify({ id: 'p2', status: 'paid', reference: 'R1', purchase: { total: 1490 }, transaction_data: {} }))
       return new Response(JSON.stringify({ id: 'p2' }))
     }) as unknown as typeof fetch
-    const b = await chip(k, f).caj('tok', { rujukan: 'R1', amaunSen: 1490, produk: 'Cikgu Plus' })
+    return { f, panggilan }
+  }
+  it('caj mencipta belian baharu dengan url panggilan lalu mengenakan caj dengan token', async () => {
+    const t = tiruanCaj()
+    const b = await chip(k, t.f).caj('tok', argCaj)
     expect(b).toMatchObject({ id: 'p2', status: 'paid', amaunSen: 1490 })
-    expect(panggilan[1]!.body).toMatchObject({ client: { email: 'a@b.my' }, reference: 'R1' })
-    expect(panggilan[1]!.body.force_recurring).toBeUndefined()
-    expect(panggilan[2]).toMatchObject({ url: 'https://gate.chip-in.asia/api/v1/purchases/p2/charge/', body: { recurring_token: 'tok' } })
+    expect(t.panggilan).toHaveLength(2)
+    expect(t.panggilan[0]!.body).toMatchObject({ client: { email: 'a@b.my' }, reference: 'R1', success_callback: 'http://a/cb' })
+    expect(t.panggilan[0]!.body.force_recurring).toBeUndefined()
+    expect(t.panggilan[1]).toMatchObject({ url: 'https://gate.chip-in.asia/api/v1/purchases/p2/charge/', body: { recurring_token: 'tok' } })
+  })
+  it('caj yang gagal selepas belian dicipta melontar RalatCaj dengan id belian', async () => {
+    const t = tiruanCaj(() => { throw new Error('timeout') })
+    const e = await chip(k, t.f).caj('tok', argCaj).catch((x) => x)
+    expect(e).toBeInstanceOf(RalatCaj)
+    expect(e.idBelian).toBe('p2')
+    expect(e.tokenTidakSah).toBe(false)
+  })
+  it('caj menonjolkan invalid_recurring_token', async () => {
+    const t = tiruanCaj(() => new Response(JSON.stringify({ __all__: [{ code: 'invalid_recurring_token', message: 'x' }] }), { status: 400 }))
+    const e = await chip(k, t.f).caj('tok', argCaj).catch((x) => x)
+    expect(e).toBeInstanceOf(RalatCaj)
+    expect(e.idBelian).toBe('p2')
+    expect(e.tokenTidakSah).toBe(true)
   })
   it('melontar mesej CHIP bila bukan 2xx', async () => {
     const t = tiruan({ __all__: [{ code: 'invalid_recurring_token', message: 'bad token' }] }, 400)
@@ -68,15 +87,33 @@ describe('chip', () => {
 })
 
 describe('pintuPalsu', () => {
-  it('mencipta belian dan menandanya dibayar', async () => {
+  it('token berulang hanya selepas ditanda dibayar', async () => {
     const p = pintuPalsu('http://api')
     const { id, urlBayar } = await p.ciptaBelian({ ...arg, simpanKad: true })
     expect(urlBayar).toBe(`http://api/v1/bayar/palsu/${id}`)
-    expect((await p.dapatBelian(id)).status).toBe('created')
+    expect(await p.dapatBelian(id)).toMatchObject({ status: 'created', tokenBerulang: false })
+    await expect(p.caj(id, { rujukan: 'R', amaunSen: 1, produk: 'x', emel: 'a@b.my', urlPanggilan: 'u' })).rejects.toBeInstanceOf(RalatCaj)
     p.tanda(id, 'paid')
     expect(await p.dapatBelian(id)).toMatchObject({ status: 'paid', amaunSen: 1490, rujukan: 'B1', tokenBerulang: true, kadAkhir4: '4242' })
-    const c = await p.caj(id, { rujukan: 'R1', amaunSen: 1490, produk: 'x' })
-    expect(c.status).toBe('paid')
+    expect((await p.caj(id, { ...argCaj })).status).toBe('paid')
+  })
+  it('tanpa simpanKad tiada token', async () => {
+    const p = pintuPalsu('http://api')
+    const { id } = await p.ciptaBelian(arg)
+    p.tanda(id, 'paid')
+    expect((await p.dapatBelian(id)).tokenBerulang).toBe(false)
+  })
+  it('gagalkanCajSeterusnya gagal sekali sahaja dengan id belian', async () => {
+    const p = pintuPalsu('http://api')
+    const { id } = await p.ciptaBelian({ ...arg, simpanKad: true })
+    p.tanda(id, 'paid')
+    p.gagalkanCajSeterusnya('invalid_recurring_token')
+    const e = await p.caj(id, argCaj).catch((x) => x)
+    expect(e).toBeInstanceOf(RalatCaj)
+    expect(e.tokenTidakSah).toBe(true)
+    expect(typeof e.idBelian).toBe('string')
+    expect((await p.dapatBelian(e.idBelian)).status).toBe('error')
+    expect((await p.caj(id, argCaj)).status).toBe('paid')
   })
 })
 

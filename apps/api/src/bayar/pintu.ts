@@ -23,6 +23,19 @@ export interface PintuBayar {
     urlPanggilan: string
   }): Promise<{ id: string; urlBayar: string }>
   dapatBelian(id: string): Promise<BelianChip>
-  caj(tokenId: string, a: { rujukan: string; amaunSen: number; produk: string }): Promise<BelianChip>
+  /** Gagal selepas belian dicipta: lontar RalatCaj supaya pemanggil boleh dapatBelian(idBelian) dan merekonsiliasi. */
+  caj(tokenId: string, a: { rujukan: string; amaunSen: number; produk: string; emel: string; urlPanggilan: string }): Promise<BelianChip>
   sahkanPanggilan(badanMentah: Buffer, tandatangan: string | undefined): boolean
+}
+
+/** Caj gagal selepas belian CHIP dicipta. `idBelian` ialah belian baharu itu; `tokenTidakSah` = invalid_recurring_token (minta kad baharu). */
+export class RalatCaj extends Error {
+  constructor(
+    mesej: string,
+    readonly idBelian: string,
+    readonly tokenTidakSah = false,
+  ) {
+    super(mesej)
+    this.name = 'RalatCaj'
+  }
 }
