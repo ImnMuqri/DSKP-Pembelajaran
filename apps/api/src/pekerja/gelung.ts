@@ -43,6 +43,9 @@ export function kesanGagal(ktx: Pick<KonteksPekerja, 'pool'>): KesanGagal {
   return async (k) => {
     if (k.jenis === 'jana') {
       await laksana(ktx.pool, `UPDATE dokumen SET status='failed', ralat=?, peringkat=NULL, butiran_peringkat=NULL WHERE id=? AND status <> 'done'`, [MESEJ_GAGAL, k.dokumen_id])
+      // Dokumen yang sudah siap (pekerja mati sebelum kerja ditanda selesai) tidak dipulangkan apa-apa.
+      const d = await satu(ktx.pool, 'SELECT status FROM dokumen WHERE id=?', [k.dokumen_id])
+      if (d?.status !== 'failed') return
       await pulangKuota(ktx.pool, k.dokumen_id)
       await pulang(ktx.pool, { kunciUnik: `pulang:dok:${k.dokumen_id}`, dokumenId: k.dokumen_id })
     } else if (k.jenis === 'jana_blok') {

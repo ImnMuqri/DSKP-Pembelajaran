@@ -182,6 +182,17 @@ describe('kegagalan dan pemulihan', () => {
     expect((await saya(sesi)).baki.jumlah).toBe(2) // satu set dipulangkan, dokumen kedua masih beratur
   })
 
+  it('dokumen yang sudah siap tidak dipulangkan set atau kiraan harian apabila kesan gagal dipanggil', async () => {
+    const { sesi, id } = await cipta()
+    await prosesSatu(konteks(), 'jana')
+    expect((await dapat(sesi, id)).status).toBe('done')
+    await kesanGagal({ pool })({ id: 0, dokumen_id: id, jenis: 'jana' } as never, 'x')
+    expect((await saya(sesi)).baki.jumlah).toBe(2)
+    expect((await kuota(sesi)).guna).toBe(1)
+    expect((await dapat(sesi, id)).status).toBe('done')
+    expect((await satu(pool, `SELECT COUNT(*) n FROM lejar WHERE sebab='pulang'`))!.n).toBe(0)
+  })
+
   it('kerja terhenti sebelum cubaan terakhir dibariskan semula', async () => {
     const { id } = await cipta()
     const k = await tuntut(pool, 'jana')
