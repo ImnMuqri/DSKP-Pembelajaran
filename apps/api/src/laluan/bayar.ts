@@ -161,7 +161,15 @@ ${b.kaedah ? baris('Kaedah', esc(b.kaedah)) : ''}
         id = undefined
       }
       // Hanya id digunakan; tunaikan mengambil semula belian daripada CHIP. Selepas pengesahan, sentiasa 200.
-      if (typeof id === 'string' && id.length > 0 && id.length <= 64) await tunaikan(ktx, id)
+      if (typeof id === 'string' && id.length > 0 && id.length <= 64) {
+        try {
+          await tunaikan(ktx, id)
+        } catch (e) {
+          // Ralat dalaman atau sementara: 500 supaya CHIP cuba lagi. Hanya id CHIP dilog (mesej boleh memuatkan e-mel).
+          req.log.error({ chipId: id, kod: (e as { code?: string })?.code }, 'Tunai panggilan balik CHIP gagal')
+          throw e
+        }
+      }
       return reply.code(200).send({ ok: true })
     })
   })

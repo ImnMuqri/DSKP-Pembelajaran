@@ -3,6 +3,8 @@ import type { FastifyInstance } from 'fastify'
 import type { Pool } from 'mysql2/promise'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { HAD_PENGASAS, type Produk, type RingkasanPelan } from '@bahan/kongsi'
+import { vi } from 'vitest'
+import { kait } from '../src/bayar/tunai.ts'
 import { chip } from '../src/bayar/chip.ts'
 import { pintuPalsu } from '../src/bayar/palsu.ts'
 import { laksana, pilih, satu } from '../src/db/pangkalan.ts'
@@ -134,12 +136,11 @@ describe('beli dan tunaikan', () => {
     // Id yang tidak dikenali.
     expect((await panggilBalik('tiada-id-ini')).statusCode).toBe(200)
     expect(await kantung(p, 'pek')).toHaveLength(0)
-    // Gagal di CHIP: ditanda gagal, tiada apa-apa diberi.
-    await laksana(pool, `UPDATE pembayaran SET status='gagal' WHERE id=?`, [a])
+    // Percubaan kad gagal di CHIP ('error') belum muktamad: kekal menunggu, tiada apa-apa diberi.
     const b = (await beli(sesi, pas(1))).json<{ id: number }>().id
     pintu.tanda(await chipId(b), 'error')
     await panggilBalik(await chipId(b))
-    expect((await status(sesi, b)).status).toBe('gagal')
+    expect((await status(sesi, b)).status).toBe('menunggu')
     expect(await langganan(p)).toHaveLength(0)
   })
 
@@ -291,6 +292,61 @@ describe('rantaian langganan', () => {
     expect((await umum()).pengasasBaki).toBe(0)
     // Pek tidak dikira sebagai pelan.
     expect(await satu(pool, 'SELECT COUNT(*) n FROM pengasas')).toMatchObject({ n: 1000 })
+  })
+
+  it('kod promo: had guna, sekali seorang semasa menunggu, dan lebihan perlumbaan dicatat tetapi dipenuhi', async () => {
+    await laksana(pool, `INSERT INTO kod_promo (kod, pelan, harga_bulan_pertama_sen, had_guna) VALUES ('TERHAD', 'cikgu_plus', 100, 1)`)
+    const a = await masuk('had-a@contoh.my')
+    const b = await masuk('had-b@contoh.my')
+    const pb = await idPengguna('had-b@contoh.my')
+    // B menunggu: mengira terhadap had, jadi A ditolak.
+    const idB = (await beli(b.sesi, AUTO, 'TERHAD')).json<{ id: number }>().id
+    const tolak = await beli(a.sesi, AUTO, 'TERHAD')
+    expect(tolak.statusCode).toBe(409)
+    expect(tolak.json().ralat).toContain('habis')
+    // Akaun yang sama: checkout kedua dengan kod yang sama ditolak semasa yang pertama menunggu.
+    await laksana(pool, 'UPDATE pembayaran SET respons_chip=NULL WHERE id=?', [idB])
+    const dua = await beli(b.sesi, AUTO, 'TERHAD')
+    expect(dua.statusCode).toBe(409)
+    expect(dua.json().ralat).toContain('belum selesai')
+    // Kod pada had (kiraan sudah penuh) ditolak.
+    await laksana(pool, `UPDATE pembayaran SET status='gagal' WHERE id=?`, [idB])
+    await laksana(pool, `UPDATE kod_promo SET kiraan_guna=1 WHERE kod='TERHAD'`)
+    expect((await beli(a.sesi, AUTO, 'TERHAD')).statusCode).toBe(409)
+    // Perlumbaan: dua checkout wujud sebelum had diturunkan; kedua-duanya dibayar dan dipenuhi, yang kedua dicatat.
+    await laksana(pool, `UPDATE kod_promo SET kiraan_guna=0, had_guna=2 WHERE kod='TERHAD'`)
+    const x = (await beli(a.sesi, AUTO, 'TERHAD')).json<{ id: number }>().id
+    const y = (await beli(b.sesi, AUTO, 'TERHAD')).json<{ id: number }>().id
+    await laksana(pool, `UPDATE kod_promo SET had_guna=1 WHERE kod='TERHAD'`)
+    for (const id of [x, y]) {
+      pintu.tanda(await chipId(id), 'paid')
+      await panggilBalik(await chipId(id))
+    }
+    expect((await status(a.sesi, x)).status).toBe('dibayar')
+    expect((await status(b.sesi, y)).status).toBe('dibayar')
+    const nx = (await satu(pool, 'SELECT nota, jumlah_sen FROM pembayaran WHERE id=?', [x]))!
+    const ny = (await satu(pool, 'SELECT nota, jumlah_sen FROM pembayaran WHERE id=?', [y]))!
+    expect([nx.jumlah_sen, ny.jumlah_sen]).toEqual([100, 100])
+    expect(nx.nota ?? '').not.toContain('Melebihi')
+    expect(ny.nota).toContain('Melebihi had guna')
+    expect((await satu(pool, `SELECT kiraan_guna FROM kod_promo WHERE kod='TERHAD'`))!.kiraan_guna).toBe(2)
+    expect(await pilih(pool, 'SELECT 1 FROM kod_promo_guna WHERE pengguna_id=?', [pb])).toHaveLength(1)
+  })
+
+  it('kait selepas bayar dipanggil sekali sahaja walaupun panggilan balik serentak dan berulang', async () => {
+    const { sesi } = await masuk('kait@contoh.my')
+    const id = (await beli(sesi, PEK)).json<{ id: number }>().id
+    const c = await chipId(id)
+    pintu.tanda(c, 'paid')
+    const intip = vi.spyOn(kait, 'selepasBayar')
+    try {
+      await Promise.all([panggilBalik(c), panggilBalik(c), panggilBalik(c)])
+      await panggilBalik(c)
+      expect(intip).toHaveBeenCalledTimes(1)
+      expect(intip.mock.calls[0]![1]).toBe(id)
+    } finally {
+      intip.mockRestore()
+    }
   })
 
   it('Ibu Bapa Plus ditolak semasa tidak tersedia', async () => {

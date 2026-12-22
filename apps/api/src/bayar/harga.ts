@@ -1,5 +1,5 @@
 import { PEK, PELAN, VERSI_HARGA_PELANCARAN, hargaSen, type Produk } from '@bahan/kongsi'
-import { satu, type Sambungan } from '../db/pangkalan.ts'
+import { pilih, satu, type Sambungan } from '../db/pangkalan.ts'
 import { RalatHttp } from '../http.ts'
 import { langgananSemasa } from './akaun.ts'
 
@@ -85,10 +85,14 @@ export async function hargakan(db: Sambungan, penggunaId: number, p: Produk, kod
     if (!k) throw new RalatHttp(409, 'Kod promo tidak sah.')
     if (k.pelan !== p.pelan) throw new RalatHttp(409, 'Kod promo ini bukan untuk pelan ini.')
     if (k.tamat_pada && new Date(k.tamat_pada).getTime() <= kini.getTime()) throw new RalatHttp(409, 'Kod promo telah tamat tempoh.')
-    if (k.had_guna !== null && Number(k.kiraan_guna) >= Number(k.had_guna)) throw new RalatHttp(409, 'Kod promo telah habis digunakan.')
     if (await satu(db, 'SELECT 1 ada FROM kod_promo_guna WHERE kod_promo_id=? AND pengguna_id=?', [k.id, penggunaId])) {
       throw new RalatHttp(409, 'Anda sudah menggunakan kod promo ini.')
     }
+    // Checkout yang belum selesai (di bawah 30 minit) mengira sebagai penggunaan, supaya kod tidak melebihi had.
+    const belum = `SELECT pengguna_id FROM pembayaran WHERE kod_promo=? AND status='menunggu' AND chip_id IS NOT NULL AND dicipta_pada > NOW(3) - INTERVAL 30 MINUTE`
+    const tertunda = await pilih(db, belum, [k.kod])
+    if (tertunda.some((t) => Number(t.pengguna_id) === penggunaId)) throw new RalatHttp(409, 'Anda sudah ada pembayaran dengan kod ini yang belum selesai.')
+    if (k.had_guna !== null && Number(k.kiraan_guna) + tertunda.length >= Number(k.had_guna)) throw new RalatHttp(409, 'Kod promo telah habis digunakan.')
     amaunSen = Number(k.harga_bulan_pertama_sen)
     promoId = Number(k.id)
   }
