@@ -4,7 +4,7 @@ import { HAD_PENGASAS, PEK, PELAN, ELAUN_BULANAN, SkemaProduk, VERSI_HARGA_PELAN
 import { langgananSemasa, ringkasanPelan } from '../bayar/akaun.ts'
 import { hargakan, tarikhBM } from '../bayar/harga.ts'
 import type { PintuBayar } from '../bayar/pintu.ts'
-import { produkPembaharuan } from '../bayar/kitaran.ts'
+import { MINIT_CHECKOUT, produkPembaharuan } from '../bayar/kitaran.ts'
 import { rujukanBayar, tunaikan } from '../bayar/tunai.ts'
 import type { PoolConnection } from 'mysql2/promise'
 import { json, laksana, pilih, satu, type Sambungan } from '../db/pangkalan.ts'
@@ -12,7 +12,7 @@ import { RalatHttp, tiada, type Konteks } from '../http.ts'
 import { perluSesi } from './auth.ts'
 
 /** Checkout yang sama (pengguna, produk, promo) dalam tempoh ini dipulangkan semula, bukan dicipta baharu. */
-const MINIT_SEMULA = 30
+const MINIT_SEMULA = MINIT_CHECKOUT
 
 const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
@@ -121,7 +121,7 @@ export function laluanBayar(app: FastifyInstance, ktx: Konteks) {
     const l = await langgananAuto(pool, p.id)
     if (!l) throw new RalatHttp(409, 'Anda tiada langganan bulanan untuk dibatalkan.')
     if (l.status !== 'batal') {
-      await laksana(pool, `UPDATE langganan SET status='batal', cuba_semula_pada=NULL WHERE id=? AND status IN ('aktif','gagal_bayar')`, [l.id])
+      await laksana(pool, `UPDATE langganan SET status='batal', dibatalkan_pada=NOW(3), cuba_semula_pada=NULL WHERE id=? AND status IN ('aktif','gagal_bayar')`, [l.id])
     }
     return ringkasanPelan((await satu(pool, 'SELECT * FROM langganan WHERE id=?', [l.id]))!)
   })

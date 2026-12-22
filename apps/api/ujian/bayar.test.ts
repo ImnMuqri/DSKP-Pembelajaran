@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { HAD_PENGASAS, type Produk, type RingkasanPelan } from '@bahan/kongsi'
 import { vi } from 'vitest'
 import { kait } from '../src/bayar/tunai.ts'
+import { tambahBulan } from '../src/bayar/harga.ts'
 import { chip } from '../src/bayar/chip.ts'
 import { pintuPalsu } from '../src/bayar/palsu.ts'
 import { laksana, pilih, satu } from '../src/db/pangkalan.ts'
@@ -56,14 +57,24 @@ const langganan = (penggunaId: number) => pilih(pool, 'SELECT * FROM langganan W
 const kantung = (penggunaId: number, sumber: string) => pilih(pool, 'SELECT * FROM kantung WHERE pengguna_id=? AND sumber=? ORDER BY id', [penggunaId, sumber])
 const pelan = async (sesi: string) => (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<{ pelan: RingkasanPelan | null }>().pelan
 
+/** Sauh yang menjadikan tambahBulan(sauh, 1) tepat `tamat` (tempoh dikira daripada sauh, bukan dirantai). */
+function jangkarBagi(tamat: Date): Date {
+  let j = tambahBulan(tamat, -1)
+  for (let d = 28; tambahBulan(j, 1).getTime() !== tamat.getTime() && d <= 31; d++) j = new Date(tamat.getTime() - d * HARI)
+  return j
+}
+
 /** Langganan sedia ada terus dalam pangkalan, untuk menguji peraturan rantaian tanpa menunggu masa berlalu. */
 async function sediaLangganan(penggunaId: number, a: { cara: 'auto' | 'prabayar'; tamatDalamHari: number; pengasas?: boolean; token?: string }) {
   const kini = Date.now()
+  const tamat = new Date(kini + a.tamatDalamHari * HARI)
+  // Sauh bagi satu bulan berbayar yang berakhir pada `tamat` (tempoh dikira daripada sauh, bukan dirantai).
+  const jangkar = jangkarBagi(tamat)
   const h = await laksana(
     pool,
-    `INSERT INTO langganan (pengguna_id, pelan, cara, status, mula_pada, tamat_pada, elaun_seterusnya, token_chip, pengasas, versi_harga, harga_sen)
-      VALUES (?, 'cikgu_plus', ?, 'aktif', ?, ?, ?, ?, ?, '2026-12', 1490)`,
-    [penggunaId, a.cara, new Date(kini - 20 * HARI), new Date(kini + a.tamatDalamHari * HARI), new Date(kini + a.tamatDalamHari * HARI), a.token ?? null, a.pengasas ?? false],
+    `INSERT INTO langganan (pengguna_id, pelan, cara, status, mula_pada, tamat_pada, jangkar_pada, bulan_dibayar, elaun_n, elaun_seterusnya, token_chip, pengasas, versi_harga, harga_sen)
+      VALUES (?, 'cikgu_plus', ?, 'aktif', ?, ?, ?, 1, 1, ?, ?, ?, '2026-12', 1490)`,
+    [penggunaId, a.cara, new Date(kini - 20 * HARI), tamat, jangkar, tamat, a.token ?? null, a.pengasas ?? false],
   )
   return h.insertId
 }
@@ -176,7 +187,7 @@ describe('rantaian langganan', () => {
     const elaun = await kantung(p, 'elaun')
     expect(elaun).toHaveLength(1)
     expect(Number(elaun[0]!.diberi)).toBe(30)
-    expect(elaun[0]!.kunci_unik).toMatch(new RegExp(`^elaun:${l!.id}:\\d{4}-\\d{2}$`))
+    expect(elaun[0]!.kunci_unik).toMatch(new RegExp(`^elaun:${l!.id}:0$`))
     // Luput pada hujung tempoh berikutnya (dua bulan).
     expect(new Date(elaun[0]!.luput_pada).getTime() - sebelum).toBeGreaterThan(58 * HARI)
     expect((await satu(pool, 'SELECT langganan_id FROM pembayaran WHERE id=?', [id]))!.langganan_id).toBe(l!.id)
@@ -209,7 +220,8 @@ describe('rantaian langganan', () => {
     const r = await beli(sesi, AUTO)
     expect(r.statusCode).toBe(409)
     expect(r.json().ralat).toContain('7 hari')
-    await laksana(pool, 'UPDATE langganan SET tamat_pada = NOW(3) + INTERVAL 5 DAY, elaun_seterusnya = NOW(3) + INTERVAL 5 DAY WHERE id=?', [lid])
+    const tamatBaru = new Date(Date.now() + 5 * HARI)
+    await laksana(pool, 'UPDATE langganan SET tamat_pada=?, elaun_seterusnya=?, jangkar_pada=? WHERE id=?', [tamatBaru, tamatBaru, jangkarBagi(tamatBaru), lid])
     const tamatPas = new Date((await satu(pool, 'SELECT tamat_pada FROM langganan WHERE id=?', [lid]))!.tamat_pada)
     const id = await beliBayar(sesi, AUTO)
     const b = await satu(pool, 'SELECT * FROM pembayaran WHERE id=?', [id])

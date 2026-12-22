@@ -1,20 +1,18 @@
 import type { Pool } from 'mysql2/promise'
-import { ELAUN_BULANAN, VERSI_HARGA_PELANCARAN, hargaSen, labelProduk, type Produk } from '@bahan/kongsi'
+import { VERSI_HARGA_PELANCARAN, hargaSen, labelProduk, type Produk } from '@bahan/kongsi'
 import { cubaSemulaBuntu, laksana, pilih, satu, transaksi, type Baris } from '../db/pangkalan.ts'
 import type { Konfig } from '../konfig.ts'
-import { hariIni } from '../kuota.ts'
-import { beriKantung, luputkan } from '../lejar.ts'
-import { tambahBulan } from './harga.ts'
+import { luputkan } from '../lejar.ts'
 import { RalatCaj, type PintuBayar } from './pintu.ts'
-import { kait, rujukanBayar, tunaikan } from './tunai.ts'
+import { beriElaunTerlaku, kait, rujukanBayar, tunaikan } from './tunai.ts'
 
 const HARI = 86400_000
 /** Satu percubaan semula, 3 hari selepas caj gagal. */
 export const HARI_CUBA_SEMULA = 3
 /** Peringatan dimasukkan ke dalam baris sekian hari sebelum pembaharuan automatik atau pas prabayar tamat. */
 export const HARI_PERINGATAN = 7
-/** Elaun yang tertinggal (sapuan terhenti lama) dikejar paling banyak sebanyak ini dalam satu sapuan. */
-const KEJAR_MAKSIMA = 24
+/** Checkout kad yang dibuka dalam tempoh ini dianggap masih boleh dibayar: sapuan tidak mengecaj tempoh yang sama. */
+export const MINIT_CHECKOUT = 30
 
 export interface KonteksSapuan {
   pool: Pool
@@ -63,7 +61,7 @@ export async function sapuan(ktx: KonteksSapuan, kini: Date = new Date()): Promi
   await langkah('elaun', async () => {
     // Elaun bulan baharu dalam tempoh yang sudah dibayar sahaja (elaun_seterusnya < tamat_pada). Elaun tempoh auto yang baharu
     // diberi apabila caj berjaya, bukan di sini.
-    const sql = `SELECT id FROM langganan WHERE status IN ('aktif','batal') AND elaun_seterusnya <= ? AND elaun_seterusnya < tamat_pada`
+    const sql = `SELECT id FROM langganan WHERE status IN ('aktif','batal') AND elaun_n < bulan_dibayar AND elaun_seterusnya <= ?`
     await setiap('elaun', await ids(sql, [kini]), async (l) => {
       hasil.elaun += await beriElaun(ktx.pool, Number(l.id), kini)
     })
@@ -71,6 +69,7 @@ export async function sapuan(ktx: KonteksSapuan, kini: Date = new Date()): Promi
 
   await langkah('caj', async () => {
     await setiap('caj', await ids(`SELECT * FROM langganan WHERE cara='auto' AND status='aktif' AND tamat_pada <= ?`, [kini]), async (l) => {
+      if (await kadTerbuka(ktx.pool, l)) return
       const r = await cajPembaharuan(ktx, l, kini, false)
       if (r === 'dibayar') hasil.caj++
       else if (r === 'gagal' && (await gagalPertama(ktx.pool, l, kini))) hasil.gagal++
@@ -79,6 +78,7 @@ export async function sapuan(ktx: KonteksSapuan, kini: Date = new Date()): Promi
 
   await langkah('cuba_semula', async () => {
     await setiap('cuba_semula', await ids(`SELECT * FROM langganan WHERE cara='auto' AND status='gagal_bayar' AND cuba_semula_pada <= ?`, [kini]), async (l) => {
+      if (await kadTerbuka(ktx.pool, l)) return
       const r = await cajPembaharuan(ktx, l, kini, true)
       if (r === 'dibayar') hasil.caj++
       else if (r === 'gagal') hasil.tamat += await tamatkanGagal(ktx.pool, l)
@@ -110,25 +110,19 @@ export async function sapuan(ktx: KonteksSapuan, kini: Date = new Date()): Promi
   return hasil
 }
 
-/** Beri elaun bulanan yang sudah sampai masanya (dan yang tertinggal), kunci unik setiap bulan. Pulangkan bilangan kantung baharu. */
-async function beriElaun(pool: Pool, id: number, kini: Date): Promise<number> {
-  return transaksi(pool, async (c) => {
-    const l = await satu(c, `SELECT * FROM langganan WHERE id=? AND status IN ('aktif','batal') FOR UPDATE`, [id])
-    if (!l?.elaun_seterusnya) return 0
-    const tamat = new Date(l.tamat_pada).getTime()
-    let e = new Date(l.elaun_seterusnya)
-    let baharu = 0
-    for (let i = 0; i < KEJAR_MAKSIMA && e.getTime() <= kini.getTime() && e.getTime() < tamat; i++) {
-      const k = await beriKantung(c, {
-        penggunaId: Number(l.pengguna_id), unit: 'set', jumlah: ELAUN_BULANAN, sumber: 'elaun', luputPada: tambahBulan(e, 2),
-        kunciUnik: `elaun:${id}:${hariIni(e).slice(0, 7)}`, rujukan: `langganan:${id}`,
-      })
-      if (k !== null) baharu++
-      e = tambahBulan(e, 1)
-    }
-    await laksana(c, 'UPDATE langganan SET elaun_seterusnya=? WHERE id=?', [e, id])
-    return baharu
-  })
+/** Satu langganan: elaun yang sudah sampai masanya, dalam satu transaksi (lihat beriElaunTerlaku). */
+const beriElaun = (pool: Pool, id: number, kini: Date) => transaksi(pool, (c) => beriElaunTerlaku(c, id, kini))
+
+/** Ada checkout kad (POST /v1/langganan/kad) yang belum dibayar bagi tempoh ini dan masih baharu. */
+async function kadTerbuka(pool: Pool, l: Baris): Promise<boolean> {
+  return Boolean(
+    await satu(
+      pool,
+      `SELECT 1 ada FROM pembayaran WHERE langganan_id=? AND jenis='pembaharuan' AND kunci_unik IS NULL AND status='menunggu'
+        AND chip_id IS NOT NULL AND mula_pada=? AND dicipta_pada > NOW(3) - INTERVAL ? MINUTE LIMIT 1`,
+      [l.id, l.tamat_pada, MINIT_CHECKOUT],
+    ),
+  )
 }
 
 type HasilCaj = 'dibayar' | 'gagal' | 'tergantung'

@@ -261,4 +261,17 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
       `ALTER TABLE langganan ADD COLUMN peringatan_untuk DATETIME(3) NULL AFTER cuba_semula_pada`,
     ],
   },
+  {
+    nama: '005-jangkar',
+    sql: [
+      // Tempoh dan elaun diambil daripada satu sauh (jangkar) dan indeks bulan: tambahBulan(jangkar, n), tidak dirantai.
+      // `bulan_dibayar` = jumlah bulan dibayar sejak jangkar; `elaun_n` = indeks elaun seterusnya (dari 0).
+      `ALTER TABLE langganan
+        ADD COLUMN jangkar_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) AFTER tamat_pada,
+        ADD COLUMN bulan_dibayar INT NOT NULL DEFAULT 1 AFTER jangkar_pada,
+        ADD COLUMN elaun_n INT NOT NULL DEFAULT 1 AFTER bulan_dibayar,
+        ADD COLUMN dibatalkan_pada DATETIME(3) NULL AFTER cuba_semula_pada`,
+      `UPDATE langganan SET jangkar_pada = mula_pada, bulan_dibayar = GREATEST(1, TIMESTAMPDIFF(MONTH, mula_pada, tamat_pada))`,
+    ],
+  },
 ]

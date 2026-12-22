@@ -74,10 +74,12 @@ async function lunaskan(c: Tx, id: number, b: BelianChip, kini: Date): Promise<'
   let langgananId: number | null = null
   let mula: Date | null = null
   let tamat: Date | null = null
+  let notaTambahan: string | null = null
   if (p.jenis === 'pembaharuan') {
     const r = await sambungPembaharuan(c, p, produk, b, kini)
     if (!r) return 'abai'
     ;({ langgananId, mula, tamat } = r)
+    notaTambahan = r.nota
   } else if (produk.jenis === 'pek') {
     await beriKantung(c, {
       penggunaId, unit: 'set', jumlah: PEK.set, sumber: 'pek', luputPada: null, kunciUnik: `pek:${id}`, rujukan: rujukanBayar(id),
@@ -101,36 +103,38 @@ async function lunaskan(c: Tx, id: number, b: BelianChip, kini: Date): Promise<'
     const token = auto && b.tokenBerulang ? b.id : null
     const kad = auto ? b.kadAkhir4 : null
 
-    // Tempoh bertangguh (gagal bayar): tempoh lama sudah lalu, pas baharu bermula sekarang.
-    mula = semasa && new Date(semasa.tamat_pada) > kini ? new Date(semasa.tamat_pada) : kini
-    tamat = tambahBulan(mula, bulan)
-    if (semasa) {
-      langgananId = Number(semasa.id)
-      // Elaun bulan ini sudah diberi (atau dijadualkan): tarikh elaun seterusnya tidak berubah.
+    // Rantaian bersambung hanya jika tempoh semasa belum tamat. Tempoh bertangguh (gagal bayar) yang sudah lalu ditutup dan
+    // pas baharu bermula sekarang (pengasas dibawa, kerana tiada jurang sebenar).
+    const lanjut = semasa && new Date(semasa.tamat_pada) > kini ? semasa : null
+    if (semasa && !lanjut) await laksana(c, `UPDATE langganan SET status='tamat', cuba_semula_pada=NULL WHERE id=?`, [semasa.id])
+    mula = lanjut ? new Date(lanjut.tamat_pada) : kini
+    if (lanjut) {
+      langgananId = Number(lanjut.id)
+      // Tempoh dan elaun diambil daripada satu sauh (jangkar) dan indeks bulan, bukan dirantai tarikh demi tarikh.
+      const bulanBaru = Number(lanjut.bulan_dibayar) + bulan
+      tamat = tambahBulan(new Date(lanjut.jangkar_pada), bulanBaru)
       await laksana(
         c,
-        `UPDATE langganan SET cara=?, status='aktif', tamat_pada=?, cuba_semula_pada=NULL, token_chip=?, kad_akhir4=?,
+        `UPDATE langganan SET cara=?, status='aktif', tamat_pada=?, bulan_dibayar=?, cuba_semula_pada=NULL, token_chip=?, kad_akhir4=?,
           pengasas=?, versi_harga=?, harga_kunci_sen=?, harga_sen=? WHERE id=?`,
-        [produk.cara, tamat, token, kad, pengasas, versi, hargaKunci, harga, langgananId],
+        [produk.cara, tamat, bulanBaru, token, kad, pengasas, versi, hargaKunci, harga, langgananId],
       )
     } else {
+      tamat = tambahBulan(mula, bulan)
       const h = await laksana(
         c,
-        `INSERT INTO langganan (pengguna_id, pelan, cara, status, mula_pada, tamat_pada, elaun_seterusnya, token_chip, kad_akhir4,
-          pengasas, versi_harga, harga_kunci_sen, harga_sen) VALUES (?,?,?, 'aktif', ?,?,?,?,?,?,?,?,?)`,
-        [penggunaId, produk.pelan, produk.cara, mula, tamat, tambahBulan(mula, 1), token, kad, pengasas, versi, hargaKunci, harga],
+        `INSERT INTO langganan (pengguna_id, pelan, cara, status, mula_pada, tamat_pada, jangkar_pada, bulan_dibayar, elaun_n, elaun_seterusnya,
+          token_chip, kad_akhir4, pengasas, versi_harga, harga_kunci_sen, harga_sen) VALUES (?,?,?, 'aktif', ?,?,?,?, 0, ?, ?,?,?,?,?,?)`,
+        [penggunaId, produk.pelan, produk.cara, mula, tamat, mula, bulan, mula, token, kad, pengasas, versi, hargaKunci, harga],
       )
       langgananId = h.insertId
-      // Elaun bulan pertama, luput pada hujung tempoh berikutnya.
-      await beriKantung(c, {
-        penggunaId, unit: 'set', jumlah: ELAUN_BULANAN, sumber: 'elaun', luputPada: tambahBulan(mula, 2),
-        kunciUnik: `elaun:${langgananId}:${hariIni(mula).slice(0, 7)}`, rujukan: rujukanBayar(id),
-      })
     }
+    await beriElaunTerlaku(c, langgananId, kini, rujukanBayar(id))
   }
 
   // Wang sudah diterima: pemenuhan tidak pernah ditolak kerana promo. Lebihan had (perlumbaan) dicatat dalam nota.
   let nota = (p.nota as string | null) ?? null
+  if (notaTambahan) nota = `${nota ? `${nota} ` : ''}${notaTambahan}`.slice(0, 300)
   if (p.kod_promo) {
     const k = await satu(c, 'SELECT id, had_guna, kiraan_guna FROM kod_promo WHERE kod=? FOR UPDATE', [p.kod_promo])
     if (k) {
@@ -154,10 +158,34 @@ async function lunaskan(c: Tx, id: number, b: BelianChip, kini: Date): Promise<'
 }
 
 /**
+ * Beri elaun bulanan yang sudah sampai masanya (dan yang tertinggal) bagi satu langganan, dalam transaksi pemanggil. Elaun
+ * ke-n jatuh pada tambahBulan(jangkar, n) (n dari 0), kunci `elaun:<langganan>:<n>`, luput di hujung tempoh berikutnya
+ * (tambahBulan(jangkar, n + 2)). Hanya bulan yang sudah dibayar (n < bulan_dibayar). Pulangkan bilangan kantung baharu.
+ */
+export async function beriElaunTerlaku(c: Tx, id: number, kini: Date, rujukan?: string): Promise<number> {
+  const l = await satu(c, `SELECT * FROM langganan WHERE id=? AND status IN ('aktif','batal') FOR UPDATE`, [id])
+  if (!l) return 0
+  const jangkar = new Date(l.jangkar_pada)
+  const dibayar = Number(l.bulan_dibayar)
+  let n = Number(l.elaun_n)
+  let baharu = 0
+  for (let i = 0; i < 36 && n < dibayar && tambahBulan(jangkar, n).getTime() <= kini.getTime(); i++, n++) {
+    const k = await beriKantung(c, {
+      penggunaId: Number(l.pengguna_id), unit: 'set', jumlah: ELAUN_BULANAN, sumber: 'elaun', luputPada: tambahBulan(jangkar, n + 2),
+      kunciUnik: `elaun:${id}:${n}`, rujukan: rujukan ?? `langganan:${id}`,
+    })
+    if (k !== null) baharu++
+  }
+  await laksana(c, 'UPDATE langganan SET elaun_n=?, elaun_seterusnya=? WHERE id=?', [n, tambahBulan(jangkar, n), id])
+  return baharu
+}
+
+/**
  * Pembaharuan satu tempoh langganan bulanan: caj token oleh kitaran.ts, atau kad baharu yang dibayar untuk tempoh itu
- * (kad.ts / POST /v1/langganan/kad). Tempoh baharu bermula pada hujung tempoh semasa; langganan yang sudah tamat bermula semula
- * sekarang tanpa status pengasas. Elaun diberi segera hanya jika tempoh itu sudah bermula; jika tidak (kad dibayar awal),
- * `elaun_seterusnya` menjadi permulaan tempoh dan kitaran memberinya pada masanya.
+ * (POST /v1/langganan/kad). Tempoh baharu bermula pada hujung tempoh semasa walaupun tempoh itu sudah dibayar oleh
+ * pembayaran lain sejak checkout dibuka (dihormati, dengan nota). Langganan yang sudah tamat dimulakan semula sebagai baris
+ * baharu bermula sekarang tanpa pengasas; jika ia pernah dibatalkan, ia kekal `batal` (tiada caj lagi) dan hanya tempoh yang
+ * dibayar dihormati. Elaun diberi oleh beriElaunTerlaku: segera jika tempoh sudah bermula, jika tidak oleh kitaran pada masanya.
  */
 async function sambungPembaharuan(c: Tx, p: Baris, produk: Produk, b: BelianChip, kini: Date) {
   const penggunaId = Number(p.pengguna_id)
@@ -166,31 +194,44 @@ async function sambungPembaharuan(c: Tx, p: Baris, produk: Produk, b: BelianChip
   const l = await satu(c, 'SELECT * FROM langganan WHERE id=? FOR UPDATE', [p.langganan_id])
   if (!l) return null
   const sambung = l.status !== 'tamat'
-  const mula = sambung ? new Date(l.tamat_pada) : kini
-  const tamat = tambahBulan(mula, 1)
+  const batal = l.status === 'batal' || Boolean(l.dibatalkan_pada)
   const pengasas = sambung && Boolean(l.pengasas)
   const versi = (l.versi_harga as string | null) ?? VERSI_HARGA_PELANCARAN
   const harga = hargaSen(produk, versi)
   const hargaKunci = pengasas ? harga : null
   // Kad baharu (bukan caj token) menjadi token berulang yang baharu.
-  const kadBaharu = b.tokenBerulang
-  const sudahMula = mula.getTime() <= kini.getTime()
+  const token = b.tokenBerulang ? b.id : l.token_chip
+  const kad = b.tokenBerulang ? b.kadAkhir4 : l.kad_akhir4
+  const status = batal ? 'batal' : 'aktif'
+  const rujukan = rujukanBayar(Number(p.id))
+
+  if (!sambung) {
+    const tamat = tambahBulan(kini, 1)
+    const h = await laksana(
+      c,
+      `INSERT INTO langganan (pengguna_id, pelan, cara, status, mula_pada, tamat_pada, jangkar_pada, bulan_dibayar, elaun_n, elaun_seterusnya,
+        token_chip, kad_akhir4, pengasas, versi_harga, harga_sen, dibatalkan_pada) VALUES (?,?, 'auto', ?, ?,?,?, 1, 0, ?, ?,?, FALSE, ?,?,?)`,
+      [penggunaId, l.pelan, status, kini, tamat, kini, kini, token, kad, versi, harga, l.dibatalkan_pada],
+    )
+    await beriElaunTerlaku(c, h.insertId, kini, rujukan)
+    return { langgananId: h.insertId, mula: kini, tamat, nota: null }
+  }
+
+  const mula = new Date(l.tamat_pada)
+  const bulanBaru = Number(l.bulan_dibayar) + 1
+  const tamat = tambahBulan(new Date(l.jangkar_pada), bulanBaru)
+  const sudahDibayar = p.mula_pada && new Date(p.mula_pada).getTime() !== mula.getTime()
   await laksana(
     c,
-    `UPDATE langganan SET status=?, mula_pada=?, tamat_pada=?, elaun_seterusnya=?, cuba_semula_pada=NULL, token_chip=?, kad_akhir4=?,
-      pengasas=?, harga_kunci_sen=?, harga_sen=?, peringatan_untuk=NULL WHERE id=?`,
-    [
-      l.status === 'batal' ? 'batal' : 'aktif', sambung ? l.mula_pada : kini, tamat, sudahMula ? tamat : mula,
-      kadBaharu ? b.id : l.token_chip, kadBaharu ? b.kadAkhir4 : l.kad_akhir4, pengasas, hargaKunci, harga, l.id,
-    ],
+    `UPDATE langganan SET status=?, tamat_pada=?, bulan_dibayar=?, cuba_semula_pada=NULL, token_chip=?, kad_akhir4=?,
+      pengasas=?, harga_kunci_sen=?, harga_sen=? WHERE id=?`,
+    [status, tamat, bulanBaru, token, kad, pengasas, hargaKunci, harga, l.id],
   )
-  if (sudahMula) {
-    await beriKantung(c, {
-      penggunaId, unit: 'set', jumlah: ELAUN_BULANAN, sumber: 'elaun', luputPada: tambahBulan(mula, 2),
-      kunciUnik: `elaun:${l.id}:${hariIni(mula).slice(0, 7)}`, rujukan: rujukanBayar(Number(p.id)),
-    })
+  await beriElaunTerlaku(c, Number(l.id), kini, rujukan)
+  return {
+    langgananId: Number(l.id), mula, tamat,
+    nota: sudahDibayar ? 'Tempoh ini sudah dibayar sebelum ini: tempoh seterusnya disambung.' : null,
   }
-  return { langgananId: Number(l.id), mula, tamat }
 }
 
 /**

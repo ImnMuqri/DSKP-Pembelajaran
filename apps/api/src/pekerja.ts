@@ -40,26 +40,30 @@ const gelung = mulaGelung(ktx, konfig.serentak)
 
 // Sapuan langganan: setiap 15 minit, sekali ketika bermula, dan dilangkau jika yang sebelumnya masih berjalan.
 const MINIT_SAPUAN = 15
-let sapuanBerjalan = false
-const sapu = async () => {
-  if (sapuanBerjalan) return
-  sapuanBerjalan = true
-  try {
-    const h = await sapuan(ktx)
-    log.info(h, 'sapuan langganan')
-  } catch (e) {
-    log.error({ kod: (e as { code?: string })?.code }, 'sapuan langganan gagal')
-  } finally {
-    sapuanBerjalan = false
-  }
+let sapuanBerjalan: Promise<void> | null = null
+let berhenti = false
+const sapu = () => {
+  if (sapuanBerjalan || berhenti) return
+  sapuanBerjalan = (async () => {
+    try {
+      log.info(await sapuan(ktx), 'sapuan langganan')
+    } catch (e) {
+      log.error({ kod: (e as { code?: string })?.code }, 'sapuan langganan gagal')
+    }
+  })().finally(() => {
+    sapuanBerjalan = null
+  })
 }
-void sapu()
-const pemasaSapuan = setInterval(() => void sapu(), MINIT_SAPUAN * 60_000)
+sapu()
+const pemasaSapuan = setInterval(sapu, MINIT_SAPUAN * 60_000)
 
 for (const isyarat of ['SIGINT', 'SIGTERM'] as const) {
   process.once(isyarat, async () => {
     log.info({ isyarat }, 'menghabiskan kerja yang sedang berjalan')
+    berhenti = true
     clearInterval(pemasaSapuan)
+    // Sapuan yang sedang mengecaj mesti habis dahulu: jika tidak, caj yang berjaya boleh tinggal tanpa id CHIP.
+    await sapuanBerjalan
     await gelung.henti()
     await pdf.tutup()
     await pool.end()
