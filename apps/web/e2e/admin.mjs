@@ -5,8 +5,8 @@ import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 
-const WEB = process.env.URL_WEB ?? 'http://localhost:3000'
-const API = process.env.URL_API ?? 'http://localhost:4000'
+const WEB = process.env.WEB_URL ?? 'http://localhost:3000'
+const API = process.env.API_URL ?? 'http://localhost:4000'
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 const akar = resolve(import.meta.dirname, '../../..')

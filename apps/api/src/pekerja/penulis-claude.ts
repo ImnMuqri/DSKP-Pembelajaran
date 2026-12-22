@@ -8,6 +8,9 @@ import type { Prompt } from './prompt.ts'
 
 type Effort = 'low' | 'medium' | 'high'
 
+/** Model yang menerima sandaran pelayan (`fallbacks`). Haiku tidak. */
+export const adaSandaran = (model: string) => !model.startsWith('claude-haiku')
+
 export interface TetapanClaude {
   model: string
   modelSemak: string
@@ -20,8 +23,8 @@ export function penulisClaude(tetapan: TetapanClaude, prompt: Prompt, client: Pi
       model,
       max_tokens: 16000,
       // Jika pengelas keselamatan menolak, API menjalankan semula pada model sandaran yang disyorkan.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      // Haiku tiada sandaran pelayan: senarai sandaran ditolak (400), jadi parameter ini tidak dihantar.
+      ...(adaSandaran(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       // Lapisan sistem sama bagi setiap panggilan untuk satu dokumen, jadi ia dicache antara bahagian.
       system: [{ type: 'text', text: sistem, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: pengguna }],
@@ -33,7 +36,8 @@ export function penulisClaude(tetapan: TetapanClaude, prompt: Prompt, client: Pi
     return r.parsed_output as z.infer<S>
   }
   // Ketepatan tatabahasa dan fonik memerlukan lebih banyak pemikiran; cerita dan puisi tidak.
-  const effort = (k: KonteksJana): Effort => (prompt.kreatif(k) ? 'medium' : 'high')
+  // Satu tahap di bawah asal (high/medium) untuk mengurangkan token pemikiran, iaitu kos terbesar.
+  const effort = (k: KonteksJana): Effort => (prompt.kreatif(k) ? 'low' : 'medium')
 
   return {
     model: tetapan.model,

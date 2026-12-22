@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 
-const WEB = process.env.URL_WEB ?? 'http://localhost:3000'
+const WEB = process.env.WEB_URL ?? 'http://localhost:3000'
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 

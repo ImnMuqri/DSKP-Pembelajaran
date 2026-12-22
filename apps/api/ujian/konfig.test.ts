@@ -11,10 +11,10 @@ describe('bacaKonfig', () => {
     expect(k.anthropic).toBeNull()
   })
   it('treats an empty value as not set', () => {
-    expect(bacaKonfig({ HAD_HARIAN: '' }).hadHarian).toBe(10)
+    expect(bacaKonfig({ DAILY_LIMIT: '' }).hadHarian).toBe(10)
   })
   it('still demands a real secret in production, with no dev sign-in', () => {
-    expect(() => bacaKonfig({ NODE_ENV: 'production', RAHSIA_SESI: '' })).toThrow('RAHSIA_SESI')
-    expect(bacaKonfig({ NODE_ENV: 'production', RAHSIA_SESI: 'x'.repeat(32), DEV_LOGIN: '1' }).devLogin).toBe(false)
+    expect(() => bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow('SESSION_SECRET')
+    expect(bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), DEV_LOGIN: '1' }).devLogin).toBe(false)
   })
 })

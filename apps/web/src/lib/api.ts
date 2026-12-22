@@ -1,4 +1,4 @@
-export const URL_API = (process.env.NEXT_PUBLIC_URL_API ?? 'http://localhost:4000').replace(/\/$/, '')
+export const URL_API = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '')
 export const DEV_LOGIN = process.env.NEXT_PUBLIC_DEV_LOGIN === '1'
 
 export class RalatApi extends Error {

@@ -134,11 +134,11 @@ describe('penulis Claude', () => {
         },
       },
     }
-    const w = penulisClaude({ model: 'claude-opus-5-5', modelSemak: 'claude-opus-5-5' }, new Prompt(), palsu as never)
+    const w = penulisClaude({ model: 'claude-sonnet-5-5', modelSemak: 'claude-sonnet-5-5' }, new Prompt(), palsu as never)
     const j = await w.jawab(konteks(), [{ id: 'k1', jenis: 'objektif', soalan: 'S?', pilihan: ['a', 'b', 'c', 'd'] }], [])
     expect(j).toEqual([{ id: 'k1', jawapan: 'A' }])
     const p = dihantar[0]!
-    expect(p.model).toBe('claude-opus-5-5')
+    expect(p.model).toBe('claude-sonnet-5-5')
     expect(p.fallbacks).toBe('default')
     expect(p.betas).toEqual(['server-side-fallback-2026-07-01'])
     expect(p.output_config.effort).toBe('high')
@@ -146,6 +146,29 @@ describe('penulis Claude', () => {
     expect(p).not.toHaveProperty('temperature')
     expect(p).not.toHaveProperty('thinking')
     expect(p.system[0].cache_control).toEqual({ type: 'ephemeral' })
+  })
+
+  it('penyemak Haiku dihantar tanpa sandaran; penulis guna effort sederhana', async () => {
+    const dihantar: Record<string, any>[] = []
+    const palsu = {
+      beta: {
+        messages: {
+          parse: async (p: Record<string, any>) => {
+            dihantar.push(p)
+            return { stop_reason: 'end_turn', parsed_output: p.model === 'claude-haiku-5-5' ? { jawapan: [] } : { bahagian: [] } }
+          },
+        },
+      },
+    }
+    const w = penulisClaude({ model: 'claude-sonnet-5-5', modelSemak: 'claude-haiku-5-5' }, new Prompt(), palsu as never)
+    await w.jawab(konteks(), [{ id: 'k1', jenis: 'objektif', soalan: 'S?', pilihan: ['a', 'b', 'c', 'd'] }], [])
+    await w.rangka(konteks())
+    const [semak, tulis] = dihantar
+    expect(semak!.model).toBe('claude-haiku-5-5')
+    expect(semak).not.toHaveProperty('fallbacks')
+    expect(semak).not.toHaveProperty('betas')
+    expect(tulis!.fallbacks).toBe('default')
+    expect(['low', 'medium']).toContain(tulis!.output_config.effort)
   })
 
   it('penolakan model dan output kosong menjadi ralat', async () => {
