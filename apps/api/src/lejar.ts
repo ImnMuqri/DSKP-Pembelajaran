@@ -1,6 +1,6 @@
 import type { Pool, PoolConnection } from 'mysql2/promise'
 import { PERCUMA, type BakiSet } from '@bahan/kongsi'
-import { laksana, pilih, satu, transaksi, type Sambungan } from './db/pangkalan.ts'
+import { laksana, pilih, transaksi, type Sambungan } from './db/pangkalan.ts'
 
 export type Unit = 'set' | 'blok'
 export type SumberKantung = 'percuma' | 'elaun' | 'pek' | 'rujukan' | 'pulang' | 'admin'
@@ -79,46 +79,63 @@ export async function ambil(
 }
 
 /**
- * Pulangkan tepat apa yang diambil oleh baris 'guna' bagi dokumen atau kerja ini, ke kantung asal, sekali sahaja
- * (dijaga oleh `kunciUnik` pada baris lejar 'pulang' yang pertama). Jika kantung asal sudah luput, set itu masuk
- * kantung 'pulang' baharu yang luput selepas 7 hari.
+ * Pulangkan tepat apa yang diambil oleh baris 'guna' bagi dokumen ini (unit `set` sahaja) atau kerja ini (semua unit),
+ * ke kantung asal. Setiap baris 'guna' dipulangkan sekali sahaja: baris 'pulang'nya berkunci `pulang:guna:<id guna>`,
+ * jadi baris yang membawa id dokumen dan id kerja tidak dipulangkan dua kali melalui kedua-dua kunci. `kunciUnik`
+ * pemanggil disimpan dalam nota. Jika kantung asal sudah luput, set itu masuk kantung 'pulang' baharu yang luput
+ * selepas 7 hari. Pulangkan true jika ada yang dipulangkan.
+ *
+ * Dijalankan dalam READ COMMITTED dengan kunci baris mengikut kunci utama sahaja (tiada kunci jurang), supaya
+ * pemulangan serentak bagi dokumen berlainan tidak saling mengunci; kebuntuan yang masih berlaku dicuba semula.
  */
 export async function pulang(pool: Pool, a: { kunciUnik: string; dokumenId?: string; kerjaId?: number; kini?: Date }): Promise<boolean> {
   if (a.dokumenId === undefined && a.kerjaId === undefined) throw new Error('pulang memerlukan dokumenId atau kerjaId')
   const kini = a.kini ?? new Date()
-  try {
-    return await transaksi(pool, async (c) => {
-      const [lajur, nilai] = a.dokumenId !== undefined ? ['dokumen_id', a.dokumenId] : ['kerja_id', a.kerjaId]
-      // Kunci baris 'guna' dahulu supaya panggilan serentak menunggu dan kemudian nampak baris 'pulang' yang sudah ditulis.
-      const guna = await pilih(c, `SELECT id, pengguna_id, kantung_id, jumlah FROM lejar WHERE ${lajur}=? AND sebab='guna' ORDER BY id FOR UPDATE`, [nilai])
-      if (guna.length === 0) return false
-      const sudah = await pilih(c, 'SELECT id FROM lejar WHERE kunci_unik=? FOR UPDATE', [a.kunciUnik])
-      if (sudah.length > 0) return false
-      let kunci: string | null = a.kunciUnik
-      for (const g of guna) {
-        const jumlah = -Number(g.jumlah)
-        const asal = (await satu(c, 'SELECT id, unit, luput_pada FROM kantung WHERE id=? FOR UPDATE', [g.kantung_id]))!
-        let kantungId = Number(asal.id)
-        if (asal.luput_pada !== null && (asal.luput_pada as Date).getTime() <= kini.getTime()) {
-          kantungId = (await masukKantung(c, {
-            penggunaId: Number(g.pengguna_id), unit: asal.unit as Unit, jumlah, sumber: 'pulang',
-            luputPada: new Date(kini.getTime() + HARI_KANTUNG_PULANG * HARI), kunciUnik: `pulang:${g.id}`, rujukan: String(g.id),
-          }))!
-        } else {
-          await laksana(c, 'UPDATE kantung SET baki = baki + ? WHERE id=?', [jumlah, kantungId])
-        }
-        await laksana(c, `INSERT INTO lejar (pengguna_id, kantung_id, jumlah, sebab, dokumen_id, kerja_id, kunci_unik) VALUES (?,?,?, 'pulang', ?, ?, ?)`, [
-          g.pengguna_id, kantungId, jumlah, a.dokumenId ?? null, a.kerjaId ?? null, kunci,
-        ])
-        kunci = null
-      }
-      return true
-    })
-  } catch (e) {
-    // Perlumbaan yang jarang: panggilan lain sudah menulis kunci yang sama.
-    if (kodDuplikat(e)) return false
-    throw e
+  for (let cubaan = 1; ; cubaan++) {
+    try {
+      return await transaksi(pool, (c) => pulangSekali(c, a, kini), 'READ COMMITTED')
+    } catch (e) {
+      const kod = (e as { code?: string })?.code
+      // Perlumbaan yang jarang: panggilan lain sudah memulangkan baris yang sama.
+      if (kod === 'ER_DUP_ENTRY') return false
+      if ((kod === 'ER_LOCK_DEADLOCK' || kod === 'ER_LOCK_WAIT_TIMEOUT') && cubaan < 5) continue
+      throw e
+    }
   }
+}
+
+async function pulangSekali(c: PoolConnection, a: { kunciUnik: string; dokumenId?: string; kerjaId?: number }, kini: Date): Promise<boolean> {
+  const ikutKerja = a.kerjaId !== undefined && a.dokumenId === undefined
+  const calon = ikutKerja
+    ? await pilih(c, `SELECT id FROM lejar WHERE kerja_id=? AND sebab='guna'`, [a.kerjaId])
+    : await pilih(c, `SELECT l.id FROM lejar l JOIN kantung k ON k.id = l.kantung_id WHERE l.dokumen_id=? AND l.sebab='guna' AND k.unit='set'`, [a.dokumenId])
+  if (calon.length === 0) return false
+  // Kunci baris 'guna' melalui kunci utama: panggilan serentak bagi baris yang sama menunggu di sini.
+  const guna = await pilih(c, 'SELECT id, pengguna_id, kantung_id, jumlah FROM lejar WHERE id IN (?) ORDER BY id FOR UPDATE', [calon.map((g) => g.id)])
+  const kunci = (id: unknown) => `pulang:guna:${id}`
+  const sudah = new Set((await pilih(c, 'SELECT kunci_unik FROM lejar WHERE kunci_unik IN (?)', [guna.map((g) => kunci(g.id))])).map((b) => b.kunci_unik as string))
+  const baki = guna.filter((g) => !sudah.has(kunci(g.id)))
+  if (baki.length === 0) return false
+  // Kunci kantung mengikut id supaya dua pemulangan untuk pengguna yang sama mengunci dalam urutan yang sama.
+  const idKantung = [...new Set(baki.map((g) => Number(g.kantung_id)))]
+  const kantung = new Map((await pilih(c, 'SELECT id, unit, luput_pada FROM kantung WHERE id IN (?) ORDER BY id FOR UPDATE', [idKantung])).map((k) => [Number(k.id), k]))
+  for (const g of baki) {
+    const jumlah = -Number(g.jumlah)
+    const asal = kantung.get(Number(g.kantung_id))!
+    let kantungId = Number(asal.id)
+    if (asal.luput_pada !== null && (asal.luput_pada as Date).getTime() <= kini.getTime()) {
+      kantungId = (await masukKantung(c, {
+        penggunaId: Number(g.pengguna_id), unit: asal.unit as Unit, jumlah, sumber: 'pulang',
+        luputPada: new Date(kini.getTime() + HARI_KANTUNG_PULANG * HARI), kunciUnik: `pulang:${g.id}`, rujukan: String(g.id),
+      }))!
+    } else {
+      await laksana(c, 'UPDATE kantung SET baki = baki + ? WHERE id=?', [jumlah, kantungId])
+    }
+    await laksana(c, `INSERT INTO lejar (pengguna_id, kantung_id, jumlah, sebab, dokumen_id, kerja_id, nota, kunci_unik) VALUES (?,?,?, 'pulang', ?, ?, ?, ?)`, [
+      g.pengguna_id, kantungId, jumlah, a.dokumenId ?? null, a.kerjaId ?? null, a.kunciUnik, kunci(g.id),
+    ])
+  }
+  return true
 }
 
 /** Sifarkan kantung yang sudah luput dengan baris lejar 'luput', supaya baki dan sejarah sepadan. Pulangkan bilangan kantung. */

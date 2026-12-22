@@ -90,6 +90,45 @@ describe('lejar set', () => {
     expect(await baki(a)).toBe(3)
   })
 
+  it('pulang serentak bagi dokumen berlainan: semua berjaya', async () => {
+    const pengguna = [await penggunaBaharu(), await penggunaBaharu()]
+    for (const p of pengguna) {
+      await beriKantung(pool, { penggunaId: p, unit: 'set', jumlah: 4, sumber: 'elaun', luputPada: tambahHari(5) })
+      await beriKantung(pool, { penggunaId: p, unit: 'set', jumlah: 20, sumber: 'pek', luputPada: null })
+    }
+    const dok = (i: number) => `dokserentak${String(i).padStart(5, '0')}`
+    for (let i = 0; i < 16; i++) expect(await ambilT(pengguna[i % 2]!, 1 + (i % 2), { dokumenId: dok(i) })).toBe(true)
+    for (let pusingan = 0; pusingan < 3; pusingan++) {
+      const hasil = await Promise.all(
+        Array.from({ length: 16 }, (_, i) => pulang(pool, { kunciUnik: `pulang:dok:${dok(i)}`, dokumenId: dok(i), kini: KINI })),
+      )
+      expect(hasil).toEqual(Array(16).fill(pusingan === 0))
+    }
+    for (const p of pengguna) expect((await bakiSet(pool, p, KINI)).jumlah).toBe(24)
+  })
+
+  it('baris guna dengan dokumen dan kerja dipulangkan sekali sahaja melalui mana-mana kunci', async () => {
+    const p = await penggunaBaharu()
+    const s = (await beriKantung(pool, { penggunaId: p, unit: 'set', jumlah: 5, sumber: 'pek', luputPada: null }))!
+    expect(await ambilT(p, 2, { dokumenId: 'dok0000000000004', kerjaId: 77 })).toBe(true)
+    expect(await pulang(pool, { kunciUnik: 'pulang:dok:dok0000000000004', dokumenId: 'dok0000000000004', kini: KINI })).toBe(true)
+    expect(await pulang(pool, { kunciUnik: 'pulang:kerja:77', kerjaId: 77, kini: KINI })).toBe(false)
+    expect(await baki(s)).toBe(5)
+  })
+
+  it('pulang dokumen tidak memulangkan blok yang diambil untuk dokumen itu', async () => {
+    const p = await penggunaBaharu()
+    const s = (await beriKantung(pool, { penggunaId: p, unit: 'set', jumlah: 5, sumber: 'pek', luputPada: null }))!
+    const b = (await beriKantung(pool, { penggunaId: p, unit: 'blok', jumlah: 10, sumber: 'percuma', luputPada: null }))!
+    expect(await ambilT(p, 1, { dokumenId: 'dok0000000000005' })).toBe(true)
+    expect(await transaksi(pool, (c) => ambil(c, { penggunaId: p, unit: 'blok', jumlah: 1, dokumenId: 'dok0000000000005', kerjaId: 88, kini: KINI }))).toBe(true)
+    expect(await pulang(pool, { kunciUnik: 'pulang:dok:dok0000000000005', dokumenId: 'dok0000000000005', kini: KINI })).toBe(true)
+    expect([await baki(s), await baki(b)]).toEqual([5, 9])
+    expect(await pulang(pool, { kunciUnik: 'pulang:kerja:88', kerjaId: 88, kini: KINI })).toBe(true)
+    expect(await baki(b)).toBe(10)
+    expect(await pulang(pool, { kunciUnik: 'pulang:kerja:88', kerjaId: 88, kini: KINI })).toBe(false)
+  })
+
   it('pulang selepas kantung luput masuk kantung pulang 7 hari', async () => {
     const p = await penggunaBaharu()
     const a = (await beriKantung(pool, { penggunaId: p, unit: 'set', jumlah: 4, sumber: 'elaun', luputPada: tambahHari(1) }))!

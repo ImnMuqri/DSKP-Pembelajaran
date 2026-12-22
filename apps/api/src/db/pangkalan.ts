@@ -31,10 +31,14 @@ export async function laksana(db: Sambungan, sql: string, nilai: unknown[] = [])
   return h
 }
 
-/** Jalankan fn dalam satu transaksi. Ralat membatalkan semuanya. */
-export async function transaksi<T>(pool: Pool, fn: (c: PoolConnection) => Promise<T>): Promise<T> {
+/**
+ * Jalankan fn dalam satu transaksi. Ralat membatalkan semuanya. `tahap` menukar tahap pengasingan untuk
+ * transaksi ini sahaja (lalai MySQL: REPEATABLE READ).
+ */
+export async function transaksi<T>(pool: Pool, fn: (c: PoolConnection) => Promise<T>, tahap?: 'READ COMMITTED'): Promise<T> {
   const c = await pool.getConnection()
   try {
+    if (tahap) await c.query(`SET TRANSACTION ISOLATION LEVEL ${tahap}`)
     await c.beginTransaction()
     const hasil = await fn(c)
     await c.commit()
