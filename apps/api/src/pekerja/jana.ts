@@ -2,6 +2,7 @@ import {
   SkemaDokumen, adalahSoalan, perluRangka, semuaBlok,
   type Bahagian, type Blok, type Dokumen, type DokumenPenuh, type Peringkat, type Semakan,
 } from '@bahan/kongsi'
+import { beriBonusRujukan } from '../bayar/rujukan.ts'
 import { laksana, satu } from '../db/pangkalan.ts'
 import { muatDokumen } from '../dokumen.ts'
 import { muatPokok } from '../kurikulum.ts'
@@ -155,6 +156,14 @@ export async function janaDokumen(ktx: KonteksPekerja, kerja: Kerja) {
       peringkat=NULL, butiran_peringkat=NULL, ralat=NULL, siap_pada=NOW(3) WHERE id=? AND status <> 'done'`, [
     JSON.stringify(dok), JSON.stringify(dok), JSON.stringify(hasil.semakan), ktx.penulis.model, ktx.versiPrompt, d.id,
   ])
+  // Bonus rujukan tidak boleh menggagalkan atau mengulang kerja: hanya id pengguna dan kod ralat dilog.
+  let penggunaId = 0
+  try {
+    penggunaId = Number((await satu(ktx.pool, 'SELECT pengguna_id FROM dokumen WHERE id=?', [d.id]))?.pengguna_id)
+    await beriBonusRujukan(ktx.pool, penggunaId)
+  } catch (e) {
+    ktx.log.warn({ penggunaId, kod: (e as { code?: string })?.code ?? (e instanceof Error ? e.name : 'ralat') }, 'bonus rujukan gagal')
+  }
 }
 
 /** Tulis semula satu blok atas permintaan guru, kemudian gantikan blok itu dalam versi terkini dokumen. */

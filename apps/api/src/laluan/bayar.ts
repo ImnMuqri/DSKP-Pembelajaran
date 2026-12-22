@@ -37,6 +37,17 @@ export function laluanBayar(app: FastifyInstance, ktx: Konteks) {
     }
   }
 
+  app.get('/v1/rujukan', async (req) => {
+    const p = perluSesi(req)
+    const [u, sertai, bonus] = await Promise.all([
+      satu(pool, 'SELECT kod_rujukan FROM pengguna WHERE id=?', [p.id]),
+      satu(pool, 'SELECT COUNT(*) n FROM pengguna WHERE dirujuk_oleh=?', [p.id]),
+      satu(pool, `SELECT COUNT(*) n FROM kantung WHERE pengguna_id=? AND sumber='rujukan' AND kunci_unik LIKE 'rujukan:%:b'`, [p.id]),
+    ])
+    const kod = (u?.kod_rujukan as string | null) ?? ''
+    return { kod, pautan: `${konfig.urlWeb}/?ruj=${kod}`, sertai: Number(sertai?.n ?? 0), bonus: Number(bonus?.n ?? 0) }
+  })
+
   app.get('/v1/pelan', async (req) => {
     const semasa = req.pengguna ? await langgananSemasa(pool, req.pengguna.id) : null
     const versi = semasa?.pengasas && semasa.versi_harga && PELAN.cikgu_plus.harga[semasa.versi_harga] ? (semasa.versi_harga as string) : VERSI_HARGA_PELANCARAN

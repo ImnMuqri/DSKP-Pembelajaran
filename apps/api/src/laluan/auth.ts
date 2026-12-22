@@ -69,9 +69,15 @@ async function tetapkanKodRujukan(ktx: Konteks, penggunaId: number) {
   throw new Error('Kod rujukan tidak dapat dijana')
 }
 
-async function ciptaSesi(ktx: Konteks, reply: FastifyReply, google: { id: string; emel: string; nama: string }) {
-  await laksana(ktx.pool, `INSERT INTO pengguna (google_id, emel, nama, tahun) VALUES (?,?,?, JSON_ARRAY())
-    ON DUPLICATE KEY UPDATE emel=VALUES(emel)`, [google.id, google.emel, google.nama.slice(0, 120)])
+/** Kod rujukan daripada pautan kongsi; bentuk yang tidak sah diabaikan. */
+const kodRuj = (k: unknown) => (typeof k === 'string' && /^[A-Za-z0-9]{4,16}$/.test(k) ? k.toUpperCase() : null)
+
+async function ciptaSesi(ktx: Konteks, reply: FastifyReply, google: { id: string; emel: string; nama: string }, ruj: string | null = null) {
+  // Perujuk hanya direkod pada INSERT pertama akaun baharu (bukan dalam UPDATE), dan tidak pernah pada diri sendiri:
+  // akaun baharu belum mempunyai kod, dan akaun sedia ada menyentuh klausa UPDATE sahaja.
+  const perujuk = ruj ? await satu(ktx.pool, 'SELECT id FROM pengguna WHERE kod_rujukan=?', [ruj]) : undefined
+  await laksana(ktx.pool, `INSERT INTO pengguna (google_id, emel, nama, tahun, dirujuk_oleh) VALUES (?,?,?, JSON_ARRAY(), ?)
+    ON DUPLICATE KEY UPDATE emel=VALUES(emel)`, [google.id, google.emel, google.nama.slice(0, 120), perujuk?.id ?? null])
   const p = (await satu(ktx.pool, 'SELECT id, kod_rujukan FROM pengguna WHERE google_id=?', [google.id]))!
   // Kedua-duanya selamat diulang pada setiap log masuk: pemberian percuma berkunci sekali seumur akaun.
   await sediaPercuma(ktx.pool, p.id)
@@ -92,7 +98,8 @@ export function laluanAuth(app: FastifyInstance, ktx: Konteks) {
     if (!konfig.google) throw new RalatHttp(503, 'Log masuk Google belum disediakan.')
     const state = randomBytes(18).toString('base64url')
     const kembali = kembaliSelamat((req.query as Record<string, unknown>).kembali)
-    reply.setCookie('oauth', `${state}|${kembali}`, {
+    const ruj = kodRuj((req.query as Record<string, unknown>).ruj) ?? ''
+    reply.setCookie('oauth', `${state}|${ruj}|${kembali}`, {
       path: '/v1/auth', httpOnly: true, secure: konfig.produksi, sameSite: 'lax', maxAge: 600, signed: true,
     })
     const q = new URLSearchParams({
@@ -107,7 +114,9 @@ export function laluanAuth(app: FastifyInstance, ktx: Konteks) {
     const q = z.object({ code: z.string().min(1).max(2000), state: z.string().min(1).max(100) }).safeParse(req.query)
     const kuki = req.unsignCookie(req.cookies.oauth ?? '')
     reply.clearCookie('oauth', { path: '/v1/auth' })
-    const [state, kembali] = kuki.valid && kuki.value ? kuki.value.split('|') : []
+    // state|ruj|kembali: kembali ialah yang terakhir dan boleh mengandungi '|'.
+    const [state, ruj, ...baki] = kuki.valid && kuki.value ? kuki.value.split('|') : []
+    const kembali = baki.join('|')
     if (!q.success || !state || state !== q.data.state) throw new RalatHttp(400, 'Log masuk tamat tempoh. Sila cuba lagi.')
 
     const token = await fetch('https://oauth2.googleapis.com/token', {
@@ -123,14 +132,14 @@ export function laluanAuth(app: FastifyInstance, ktx: Konteks) {
     const info = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${access_token}` } })
     const u = (await info.json()) as { sub?: string; email?: string; email_verified?: boolean; name?: string }
     if (!info.ok || !u.sub || !u.email || !u.email_verified) throw new RalatHttp(400, 'Akaun Google tidak dapat disahkan.')
-    await ciptaSesi(ktx, reply, { id: u.sub, emel: u.email, nama: u.name || u.email.split('@')[0]! })
+    await ciptaSesi(ktx, reply, { id: u.sub, emel: u.email, nama: u.name || u.email.split('@')[0]! }, kodRuj(ruj))
     return reply.redirect(`${konfig.urlWeb}${kembaliSelamat(kembali)}`)
   })
 
   if (konfig.devLogin && !konfig.produksi) {
     app.get('/v1/auth/dev', async (req, reply) => {
-      const q = z.object({ emel: z.email(), nama: z.string().min(1).max(120).default('Cikgu Pembangun'), kembali: z.string().optional() }).parse(req.query)
-      await ciptaSesi(ktx, reply, { id: `dev:${q.emel}`, emel: q.emel, nama: q.nama })
+      const q = z.object({ emel: z.email(), nama: z.string().min(1).max(120).default('Cikgu Pembangun'), kembali: z.string().optional(), ruj: z.string().optional() }).parse(req.query)
+      await ciptaSesi(ktx, reply, { id: `dev:${q.emel}`, emel: q.emel, nama: q.nama }, kodRuj(q.ruj))
       return reply.redirect(`${konfig.urlWeb}${kembaliSelamat(q.kembali)}`)
     })
   }

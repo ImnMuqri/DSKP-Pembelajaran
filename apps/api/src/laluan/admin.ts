@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { JENIS, type Jenis } from '@bahan/kongsi'
-import { pilih, satu } from '../db/pangkalan.ts'
+import { JENIS, PELAN, type Jenis, type Produk } from '@bahan/kongsi'
+import { catatPulang } from '../bayar/pulang.ts'
+import { beriKantung } from '../lejar.ts'
+import { json, laksana, pilih, satu } from '../db/pangkalan.ts'
 import { muatDokumen } from '../dokumen.ts'
-import { tiada, type Konteks } from '../http.ts'
+import { RalatHttp, tiada, type Konteks } from '../http.ts'
 import { importKurikulum } from '../kurikulum.ts'
 import { perluAdmin } from './auth.ts'
 
@@ -57,6 +59,65 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
         tajuk: b.tajuk, jenis: b.jenis, emel: b.emel, diciptaPada: new Date(b.dicipta_pada).toISOString(),
       })),
       halaman,
+    }
+  })
+
+  const NOTA = z.string().trim().min(1).max(200)
+
+  // E-mel pengguna dipaparkan kepada admin sahaja dan tidak dilog.
+  app.get('/v1/admin/pembayaran', async (req) => {
+    perluAdmin(req)
+    const { halaman } = z.object({ halaman: z.coerce.number().int().min(1).default(1) }).parse(req.query)
+    const baris = await pilih(pool, `SELECT b.*, p.emel FROM pembayaran b JOIN pengguna p ON p.id = b.pengguna_id
+      ORDER BY b.dicipta_pada DESC, b.id DESC LIMIT 50 OFFSET ?`, [(halaman - 1) * 50])
+    const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null)
+    return {
+      item: baris.map((b) => ({
+        id: Number(b.id), penggunaId: Number(b.pengguna_id), emel: b.emel as string, status: b.status as string, jenis: b.jenis as string,
+        produk: json<Produk>(b.produk), amaunSen: Number(b.jumlah_sen), kodPromo: (b.kod_promo as string | null) ?? null,
+        resit: (b.no_resit as string | null) ?? null, nota: (b.nota as string | null) ?? null,
+        dibayarPada: iso(b.dibayar_pada), dipulangkanPada: iso(b.dipulangkan_pada), diciptaPada: iso(b.dicipta_pada),
+      })),
+      halaman,
+    }
+  })
+
+  app.post('/v1/admin/kantung', async (req) => {
+    const admin = perluAdmin(req)
+    const b = z.object({ penggunaId: z.number().int().positive(), jumlah: z.number().int().min(1).max(1000), nota: NOTA }).strict().parse(req.body)
+    if (!(await satu(pool, 'SELECT 1 ada FROM pengguna WHERE id=?', [b.penggunaId]))) throw new RalatHttp(404, 'Pengguna tidak dijumpai.')
+    const id = await beriKantung(pool, {
+      penggunaId: b.penggunaId, unit: 'set', jumlah: b.jumlah, sumber: 'admin', luputPada: null, rujukan: `admin:${admin.id}`, nota: b.nota,
+    })
+    return { kantungId: id }
+  })
+
+  // Rekod pemulangan yang sudah dibuat di papan pemuka CHIP; tiada panggilan ke CHIP.
+  app.post<{ Params: { id: string } }>('/v1/admin/pembayaran/:id/pulang', async (req) => {
+    perluAdmin(req)
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params)
+    const { nota } = z.object({ nota: NOTA }).strict().parse(req.body)
+    return catatPulang(pool, id, nota)
+  })
+
+  app.post('/v1/admin/kod-promo', async (req, reply) => {
+    perluAdmin(req)
+    const b = z.object({
+      kod: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/),
+      pelan: z.enum(Object.keys(PELAN) as [keyof typeof PELAN, ...(keyof typeof PELAN)[]]),
+      hargaSen: z.number().int().positive(),
+      tamatPada: z.iso.datetime().nullable().optional(),
+      hadGuna: z.number().int().positive().nullable().optional(),
+    }).strict().parse(req.body)
+    const kod = b.kod.toUpperCase()
+    try {
+      const h = await laksana(pool, 'INSERT INTO kod_promo (kod, pelan, harga_bulan_pertama_sen, tamat_pada, had_guna) VALUES (?,?,?,?,?)', [
+        kod, b.pelan, b.hargaSen, b.tamatPada ? new Date(b.tamatPada) : null, b.hadGuna ?? null,
+      ])
+      return reply.send({ id: h.insertId, kod })
+    } catch (e) {
+      if ((e as { code?: string })?.code === 'ER_DUP_ENTRY') throw new RalatHttp(409, 'Kod promo ini sudah wujud.')
+      throw e
     }
   })
 
