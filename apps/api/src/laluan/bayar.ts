@@ -1,11 +1,13 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { HAD_PENGASAS, PEK, PELAN, ELAUN_BULANAN, SkemaProduk, VERSI_HARGA_PELANCARAN, labelProduk, type Produk } from '@bahan/kongsi'
-import { langgananSemasa } from '../bayar/akaun.ts'
+import { langgananSemasa, ringkasanPelan } from '../bayar/akaun.ts'
 import { hargakan, tarikhBM } from '../bayar/harga.ts'
 import type { PintuBayar } from '../bayar/pintu.ts'
+import { produkPembaharuan } from '../bayar/kitaran.ts'
 import { rujukanBayar, tunaikan } from '../bayar/tunai.ts'
-import { json, laksana, pilih, satu } from '../db/pangkalan.ts'
+import type { PoolConnection } from 'mysql2/promise'
+import { json, laksana, pilih, satu, type Sambungan } from '../db/pangkalan.ts'
 import { RalatHttp, tiada, type Konteks } from '../http.ts'
 import { perluSesi } from './auth.ts'
 
@@ -48,50 +50,110 @@ export function laluanBayar(app: FastifyInstance, ktx: Konteks) {
     return { versiHarga: versi, pengasasBaki: Math.max(0, HAD_PENGASAS - Number(n)), elaunBulanan: ELAUN_BULANAN, pek: PEK, pelan }
   })
 
+  /** Satu permintaan bayar pada satu masa bagi setiap pengguna. */
+  async function denganKunci<T>(penggunaId: number, fn: (c: PoolConnection) => Promise<T>): Promise<T> {
+    const c = await pool.getConnection()
+    try {
+      const [[kunci]] = (await c.query(`SELECT GET_LOCK(?, 10) ok`, [`bayar:${penggunaId}`])) as unknown as [[{ ok: number | null }]]
+      if (kunci?.ok !== 1) throw new RalatHttp(503, 'Sila cuba lagi sebentar.')
+      try {
+        return await fn(c)
+      } finally {
+        await c.query('SELECT RELEASE_LOCK(?)', [`bayar:${penggunaId}`]).catch(() => {})
+      }
+    } finally {
+      c.release()
+    }
+  }
+
+  /** Cipta belian CHIP bagi baris `pembayaran` yang baharu dicipta. Jika gagal, baris (tanpa id CHIP) dibuang. */
+  async function mulakanBayar(
+    c: PoolConnection, log: { error(o: object, m?: string): void }, id: number,
+    a: { amaunSen: number; emel: string; produk: Produk; simpanKad: boolean },
+  ) {
+    try {
+      const belian = await ktx.pintu.ciptaBelian({
+        rujukan: rujukanBayar(id), amaunSen: a.amaunSen, emel: a.emel, produk: labelProduk(a.produk), simpanKad: a.simpanKad,
+        urlBerjaya: urlSelesai(id), urlGagal: urlSelesai(id), urlPanggilan: `${konfig.urlApi}/v1/chip/callback`,
+      })
+      await laksana(c, 'UPDATE pembayaran SET chip_id=?, respons_chip=? WHERE id=?', [belian.id, JSON.stringify({ urlBayar: belian.urlBayar }), id])
+      return { id, urlBayar: belian.urlBayar }
+    } catch (e) {
+      await laksana(c, 'DELETE FROM pembayaran WHERE id=? AND chip_id IS NULL', [id]).catch(() => {})
+      log.error({ mesej: tanpaEmel(e) }, 'Belian CHIP tidak dapat dicipta')
+      throw new RalatHttp(502, 'Pembayaran tidak dapat dimulakan sekarang. Sila cuba lagi.')
+    }
+  }
+
   app.post('/v1/pembayaran', async (req) => {
     const p = perluSesi(req)
     const { produk, kodPromo } = SkemaBeli.parse(req.body)
     const kod = kodPromo?.toUpperCase()
     // Klik dua kali: satu permintaan pada satu masa bagi setiap pengguna, supaya yang kedua nampak checkout yang pertama.
-    const c = await pool.getConnection()
-    try {
-      const [[kunci]] = (await c.query(`SELECT GET_LOCK(?, 10) ok`, [`bayar:${p.id}`])) as unknown as [[{ ok: number | null }]]
-      if (kunci?.ok !== 1) throw new RalatHttp(503, 'Sila cuba lagi sebentar.')
-      try {
-        const sama = await satu(
-          c,
-          `SELECT id, respons_chip FROM pembayaran WHERE pengguna_id=? AND status='menunggu' AND chip_id IS NOT NULL
-            AND produk = CAST(? AS JSON) AND kod_promo <=> ? AND dicipta_pada > NOW(3) - INTERVAL ? MINUTE ORDER BY id DESC LIMIT 1`,
-          [p.id, JSON.stringify(produk), kod ?? null, MINIT_SEMULA],
-        )
-        const urlSama = sama && json<{ urlBayar?: string }>(sama.respons_chip)?.urlBayar
-        if (sama && urlSama) return { id: Number(sama.id), urlBayar: urlSama }
+    return denganKunci(p.id, async (c) => {
+      const sama = await satu(
+        c,
+        `SELECT id, respons_chip FROM pembayaran WHERE pengguna_id=? AND status='menunggu' AND chip_id IS NOT NULL
+          AND produk = CAST(? AS JSON) AND kod_promo <=> ? AND dicipta_pada > NOW(3) - INTERVAL ? MINUTE ORDER BY id DESC LIMIT 1`,
+        [p.id, JSON.stringify(produk), kod ?? null, MINIT_SEMULA],
+      )
+      const urlSama = sama && json<{ urlBayar?: string }>(sama.respons_chip)?.urlBayar
+      if (sama && urlSama) return { id: Number(sama.id), urlBayar: urlSama }
 
-        const harga = await hargakan(c, p.id, produk, kod)
-        const h = await laksana(
-          c,
-          `INSERT INTO pembayaran (pengguna_id, produk, jenis, jumlah_sen, kod_promo, nota, versi_harga, mula_pada) VALUES (?,?,?,?,?,?,?,?)`,
-          [p.id, JSON.stringify(produk), produk.jenis, harga.amaunSen, kod ?? null, harga.nota, harga.versiHarga, harga.mulaPada],
-        )
-        try {
-          const belian = await ktx.pintu.ciptaBelian({
-            rujukan: rujukanBayar(h.insertId), amaunSen: harga.amaunSen, emel: p.emel, produk: labelProduk(produk),
-            simpanKad: produk.jenis === 'pelan' && produk.cara === 'auto',
-            urlBerjaya: urlSelesai(h.insertId), urlGagal: urlSelesai(h.insertId), urlPanggilan: `${konfig.urlApi}/v1/chip/callback`,
-          })
-          await laksana(c, 'UPDATE pembayaran SET chip_id=?, respons_chip=? WHERE id=?', [belian.id, JSON.stringify({ urlBayar: belian.urlBayar }), h.insertId])
-          return { id: h.insertId, urlBayar: belian.urlBayar }
-        } catch (e) {
-          await laksana(c, 'DELETE FROM pembayaran WHERE id=? AND chip_id IS NULL', [h.insertId]).catch(() => {})
-          req.log.error({ mesej: tanpaEmel(e) }, 'Belian CHIP tidak dapat dicipta')
-          throw new RalatHttp(502, 'Pembayaran tidak dapat dimulakan sekarang. Sila cuba lagi.')
-        }
-      } finally {
-        await c.query('SELECT RELEASE_LOCK(?)', [`bayar:${p.id}`]).catch(() => {})
-      }
-    } finally {
-      c.release()
+      const harga = await hargakan(c, p.id, produk, kod)
+      const h = await laksana(
+        c,
+        `INSERT INTO pembayaran (pengguna_id, produk, jenis, jumlah_sen, kod_promo, nota, versi_harga, mula_pada) VALUES (?,?,?,?,?,?,?,?)`,
+        [p.id, JSON.stringify(produk), produk.jenis, harga.amaunSen, kod ?? null, harga.nota, harga.versiHarga, harga.mulaPada],
+      )
+      return mulakanBayar(c, req.log, h.insertId, {
+        amaunSen: harga.amaunSen, emel: p.emel, produk, simpanKad: produk.jenis === 'pelan' && produk.cara === 'auto',
+      })
+    })
+  })
+
+  /** Langganan bulanan auto yang belum tamat (termasuk yang lepas tempoh tetapi belum disapu). */
+  const langgananAuto = (c: Sambungan, penggunaId: number) =>
+    satu(c, `SELECT * FROM langganan WHERE pengguna_id=? AND cara='auto' AND status IN ('aktif','gagal_bayar','batal') ORDER BY tamat_pada DESC, id DESC LIMIT 1`, [penggunaId])
+
+  app.post('/v1/langganan/batal', async (req) => {
+    const p = perluSesi(req)
+    const l = await langgananAuto(pool, p.id)
+    if (!l) throw new RalatHttp(409, 'Anda tiada langganan bulanan untuk dibatalkan.')
+    if (l.status !== 'batal') {
+      await laksana(pool, `UPDATE langganan SET status='batal', cuba_semula_pada=NULL WHERE id=? AND status IN ('aktif','gagal_bayar')`, [l.id])
     }
+    return ringkasanPelan((await satu(pool, 'SELECT * FROM langganan WHERE id=?', [l.id]))!)
+  })
+
+  /**
+   * Kad baharu: belian berbayar biasa dengan simpan kad (CHIP tidak mengesahkan simpan kad tanpa caj). Semasa gagal_bayar ia
+   * ialah pembayaran pembaharuan tempoh itu; jika tidak, ia membayar tempoh seterusnya awal, bermula pada hujung tempoh semasa.
+   * Kedua-duanya baris `pembaharuan` pada tempoh yang bermula di tamat_pada; tunaikan menyambungnya.
+   */
+  app.post('/v1/langganan/kad', async (req) => {
+    const p = perluSesi(req)
+    return denganKunci(p.id, async (c) => {
+      const l = await langgananAuto(c, p.id)
+      if (!l) throw new RalatHttp(409, 'Anda tiada langganan bulanan.')
+      if (l.status === 'batal') throw new RalatHttp(409, 'Langganan bulanan anda telah dibatalkan. Mulakan langganan baharu untuk menukar kad.')
+      const sama = await satu(
+        c,
+        `SELECT id, respons_chip FROM pembayaran WHERE langganan_id=? AND jenis='pembaharuan' AND kunci_unik IS NULL AND status='menunggu'
+          AND chip_id IS NOT NULL AND mula_pada=? AND dicipta_pada > NOW(3) - INTERVAL ? MINUTE ORDER BY id DESC LIMIT 1`,
+        [l.id, l.tamat_pada, MINIT_SEMULA],
+      )
+      const urlSama = sama && json<{ urlBayar?: string }>(sama.respons_chip)?.urlBayar
+      if (sama && urlSama) return { id: Number(sama.id), urlBayar: urlSama }
+
+      const { produk, versi, amaunSen } = produkPembaharuan(l)
+      const h = await laksana(
+        c,
+        `INSERT INTO pembayaran (pengguna_id, langganan_id, produk, jenis, jumlah_sen, versi_harga, mula_pada) VALUES (?,?,?, 'pembaharuan', ?,?,?)`,
+        [p.id, l.id, JSON.stringify(produk), amaunSen, versi, l.tamat_pada],
+      )
+      return mulakanBayar(c, req.log, h.insertId, { amaunSen, emel: p.emel, produk, simpanKad: true })
+    })
   })
 
   app.get<{ Params: { id: string } }>('/v1/pembayaran/:id', async (req) => {

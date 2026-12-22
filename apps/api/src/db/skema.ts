@@ -254,4 +254,11 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
       `ALTER TABLE pembayaran ADD COLUMN nota VARCHAR(300) NULL AFTER kod_promo, ADD COLUMN versi_harga VARCHAR(20) NULL AFTER nota`,
     ],
   },
+  {
+    nama: '004-peringatan',
+    sql: [
+      // Tamat tempoh yang peringatan 7 harinya sudah dimasukkan ke dalam baris: satu peringatan bagi setiap tempoh.
+      `ALTER TABLE langganan ADD COLUMN peringatan_untuk DATETIME(3) NULL AFTER cuba_semula_pada`,
+    ],
+  },
 ]

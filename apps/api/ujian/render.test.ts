@@ -32,7 +32,7 @@ beforeAll(async () => {
   app = await binaAplikasi({ pool, konfig, storan, pintu: pintuPalsu(konfig.urlApi) })
   ;({ masuk } = await aplikasiUjian(pool))
   ktx = {
-    pool, konfig, storan, penulis: penulisContoh(), versiPrompt: 'ujian', log: { info() {}, warn() {}, error() {} },
+    pool, konfig, pintu: pintuPalsu(konfig.urlApi), storan, penulis: penulisContoh(), versiPrompt: 'ujian', log: { info() {}, warn() {}, error() {} },
     kamus: muatKamus(join(import.meta.dirname, '../../../data/bahasa/perkataan.txt')),
     eksport: pengendaliEksport(pdf),
   }

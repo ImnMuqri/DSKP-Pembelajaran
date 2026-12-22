@@ -20,7 +20,7 @@ const kamus = muatKamus(join(import.meta.dirname, '../../../data/bahasa/perkataa
 const senyap = { info() {}, warn() {}, error() {} }
 
 function konteks(penulis: Penulis = penulisContoh()): KonteksPekerja {
-  return { pool, konfig: undefined as never, storan: undefined as never, penulis, kamus, versiPrompt: 'ujian123', log: senyap }
+  return { pool, pintu: undefined as never, konfig: undefined as never, storan: undefined as never, penulis, kamus, versiPrompt: 'ujian123', log: senyap }
 }
 
 beforeAll(async () => {

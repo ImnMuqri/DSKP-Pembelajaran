@@ -1,4 +1,7 @@
 import { resolve } from 'node:path'
+import { chip } from './bayar/chip.ts'
+import { sapuan } from './bayar/kitaran.ts'
+import { pintuPalsu } from './bayar/palsu.ts'
 import { bukaPangkalan } from './db/pangkalan.ts'
 import { bacaKonfig } from './konfig.ts'
 import { mulaGelung, type KonteksPekerja } from './pekerja/gelung.ts'
@@ -21,8 +24,11 @@ const log = {
 }
 if (!konfig.anthropic && konfig.produksi) throw new Error('ANTHROPIC_API_KEY diperlukan dalam produksi.')
 
+// Pintu palsu hanya tanpa kunci CHIP dan di luar produksi (bacaKonfig sudah menolak produksi tanpa kunci).
+if (!konfig.chip && konfig.produksi) throw new Error('CHIP diperlukan dalam produksi')
 const ktx: KonteksPekerja = {
   pool, konfig, log,
+  pintu: konfig.chip ? chip(konfig.chip) : pintuPalsu(konfig.urlApi),
   storan: binaStoran(konfig),
   penulis: konfig.anthropic ? penulisClaude(konfig.anthropic, prompt) : penulisContoh(),
   kamus: muatKamus(resolve(import.meta.dirname, '../../../data/bahasa/perkataan.txt')),
@@ -32,9 +38,28 @@ const ktx: KonteksPekerja = {
 log.info({ penulis: ktx.penulis.model, prompt: prompt.versi, serentak: konfig.serentak }, 'pekerja bermula')
 const gelung = mulaGelung(ktx, konfig.serentak)
 
+// Sapuan langganan: setiap 15 minit, sekali ketika bermula, dan dilangkau jika yang sebelumnya masih berjalan.
+const MINIT_SAPUAN = 15
+let sapuanBerjalan = false
+const sapu = async () => {
+  if (sapuanBerjalan) return
+  sapuanBerjalan = true
+  try {
+    const h = await sapuan(ktx)
+    log.info(h, 'sapuan langganan')
+  } catch (e) {
+    log.error({ kod: (e as { code?: string })?.code }, 'sapuan langganan gagal')
+  } finally {
+    sapuanBerjalan = false
+  }
+}
+void sapu()
+const pemasaSapuan = setInterval(() => void sapu(), MINIT_SAPUAN * 60_000)
+
 for (const isyarat of ['SIGINT', 'SIGTERM'] as const) {
   process.once(isyarat, async () => {
     log.info({ isyarat }, 'menghabiskan kerja yang sedang berjalan')
+    clearInterval(pemasaSapuan)
     await gelung.henti()
     await pdf.tutup()
     await pool.end()

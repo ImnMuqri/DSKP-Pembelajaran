@@ -63,6 +63,7 @@ export async function hargakan(db: Sambungan, penggunaId: number, p: Produk, kod
   if (semasa) {
     const tamat = new Date(semasa.tamat_pada)
     if (p.cara === 'auto') {
+      if (semasa.status === 'gagal_bayar') throw new RalatHttp(409, 'Bayaran bulanan anda gagal. Kemas kini kad di Pelan saya untuk menyambung.')
       if (semasa.cara === 'auto' && semasa.status !== 'batal') throw new RalatHttp(409, 'Anda sudah melanggan bulanan.')
       if (semasa.cara === 'prabayar' && tamat.getTime() - kini.getTime() > HARI_AUTO_AWAL * HARI) {
         throw new RalatHttp(409, `Langganan bulanan boleh dimulakan dalam ${HARI_AUTO_AWAL} hari terakhir pas anda sahaja.`)
@@ -73,7 +74,7 @@ export async function hargakan(db: Sambungan, penggunaId: number, p: Produk, kod
         ? `Auto-baharu akan dihentikan. Pas bermula ${tarikhBM(tamat)}.`
         : `Bermula ${tarikhBM(tamat)}.`
     }
-    mulaPada = tamat
+    if (tamat > kini) mulaPada = tamat
   }
 
   let amaunSen = hargaSen(p, versiHarga)

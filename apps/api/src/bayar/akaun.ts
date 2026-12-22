@@ -2,14 +2,17 @@ import { PELAN, VERSI_HARGA_PELANCARAN, type Bulan, type RingkasanPelan } from '
 import { satu, type Baris, type Sambungan } from '../db/pangkalan.ts'
 
 /**
- * Langganan yang masih memberi faedah: aktif, gagal bayar (tempoh bertangguh) atau dibatalkan tetapi belum tamat tempoh.
- * Jika ada lebih daripada satu, yang paling lewat tamat dipilih.
+ * Syarat SQL (satu `?` untuk masa kini) bagi langganan yang masih memberi faedah: aktif atau dibatalkan dan belum tamat
+ * tempoh, atau gagal bayar (tempoh bertangguh: faedah kekal sehingga percubaan semula berjaya atau langganan tamat).
  */
+export const SYARAT_SEMASA = `((status IN ('aktif','batal') AND tamat_pada > ?) OR status = 'gagal_bayar')`
+
+/** Langganan yang masih memberi faedah (lihat SYARAT_SEMASA). Jika ada lebih daripada satu, yang paling lewat tamat dipilih. */
 export async function langgananSemasa(db: Sambungan, penggunaId: number, kini: Date = new Date()): Promise<Baris | null> {
   return (
     (await satu(
       db,
-      `SELECT * FROM langganan WHERE pengguna_id=? AND status IN ('aktif','gagal_bayar','batal') AND tamat_pada > ?
+      `SELECT * FROM langganan WHERE pengguna_id=? AND ${SYARAT_SEMASA}
         ORDER BY tamat_pada DESC, id DESC LIMIT 1`,
       [penggunaId, kini],
     )) ?? null

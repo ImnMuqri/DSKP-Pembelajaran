@@ -1,4 +1,5 @@
 import type { Pool } from 'mysql2/promise'
+import type { PintuBayar } from '../bayar/pintu.ts'
 import type { Konfig } from '../konfig.ts'
 import { hariIni, pulangKuota, pulangKuotaBlok } from '../kuota.ts'
 import type { Storan } from '../storan.ts'
@@ -18,6 +19,8 @@ export interface Log {
 export interface KonteksPekerja {
   pool: Pool
   konfig: Konfig
+  /** Pintu bayar: sapuan langganan mengecaj token melaluinya. */
+  pintu: PintuBayar
   storan: Storan
   penulis: Penulis
   kamus: Kamus
