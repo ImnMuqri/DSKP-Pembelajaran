@@ -18,7 +18,13 @@ export interface Konfig {
     | { jenis: 'r2'; akaun: string; kunci: string; rahsiaKunci: string; baldi: string }
   anthropic: { kunci: string; model: string; modelSemak: string } | null
   /** Bilangan kerja serentak setiap pekerja, ikut lorong. */
-  serentak: { jana: number; eksport: number }
+  serentak: { jana: number; eksport: number; emel: number }
+  /** CHIP. Null tanpa kunci: pintu palsu digunakan (bukan dalam produksi). */
+  chip: { brandId: string; rahsia: string; kunciAwam: string } | null
+  /** Resend untuk e-mel. Null tanpa kunci. */
+  resend: { kunci: string; dari: string } | null
+  /** Butiran perniagaan untuk resit. */
+  perniagaan: { nama: string; ssm: string }
 }
 
 export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfig {
@@ -32,6 +38,11 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
   }
   const rahsia = env.SESSION_SECRET ?? (produksi ? '' : 'rahsia-pembangunan-tempatan')
   if (rahsia.length < 16) throw new Error('SESSION_SECRET must be at least 16 characters')
+  if (produksi) {
+    for (const n of ['CHIP_BRAND_ID', 'CHIP_SECRET_KEY', 'CHIP_PUBLIC_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'BUSINESS_NAME', 'BUSINESS_SSM']) {
+      if (!env[n]) throw new Error(`${n} is required in production`)
+    }
+  }
   return {
     pangkalan: env.DATABASE_URL ?? 'mysql://root:root@127.0.0.1:3307/bahancikgu',
     port: nombor('PORT', 4000),
@@ -50,6 +61,9 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
     anthropic: env.ANTHROPIC_API_KEY
       ? { kunci: env.ANTHROPIC_API_KEY, model: env.WRITER_MODEL ?? 'claude-sonnet-5-5', modelSemak: env.VERIFIER_MODEL ?? 'claude-haiku-5-5' }
       : null,
-    serentak: { jana: nombor('GENERATE_CONCURRENCY', 3), eksport: nombor('EXPORT_CONCURRENCY', 2) },
+    serentak: { jana: nombor('GENERATE_CONCURRENCY', 3), eksport: nombor('EXPORT_CONCURRENCY', 2), emel: nombor('EMAIL_CONCURRENCY', 2) },
+    chip: env.CHIP_BRAND_ID && env.CHIP_SECRET_KEY && env.CHIP_PUBLIC_KEY ? { brandId: env.CHIP_BRAND_ID, rahsia: env.CHIP_SECRET_KEY, kunciAwam: env.CHIP_PUBLIC_KEY.replace(/\\n/g, '\n') } : null,
+    resend: env.RESEND_API_KEY && env.EMAIL_FROM ? { kunci: env.RESEND_API_KEY, dari: env.EMAIL_FROM } : null,
+    perniagaan: { nama: env.BUSINESS_NAME ?? 'Bahan Cikgu (pembangunan)', ssm: env.BUSINESS_SSM ?? '000000-X' },
   }
 }

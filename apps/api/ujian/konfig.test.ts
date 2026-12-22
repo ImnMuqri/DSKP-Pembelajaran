@@ -15,6 +15,6 @@ describe('bacaKonfig', () => {
   })
   it('still demands a real secret in production, with no dev sign-in', () => {
     expect(() => bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow('SESSION_SECRET')
-    expect(bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), DEV_LOGIN: '1' }).devLogin).toBe(false)
+    expect(bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), DEV_LOGIN: '1', CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: 'k', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '1' }).devLogin).toBe(false)
   })
 })
