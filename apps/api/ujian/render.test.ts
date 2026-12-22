@@ -1,3 +1,4 @@
+import { pintuPalsu } from '../src/bayar/palsu.ts'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,7 +29,7 @@ beforeAll(async () => {
   const konfig = konfigUjian()
   const storan = storanTempatan(mkdtempSync(join(tmpdir(), 'render-')), konfig)
   const { binaAplikasi } = await import('../src/aplikasi.ts')
-  app = await binaAplikasi({ pool, konfig, storan })
+  app = await binaAplikasi({ pool, konfig, storan, pintu: pintuPalsu(konfig.urlApi) })
   ;({ masuk } = await aplikasiUjian(pool))
   ktx = {
     pool, konfig, storan, penulis: penulisContoh(), versiPrompt: 'ujian', log: { info() {}, warn() {}, error() {} },

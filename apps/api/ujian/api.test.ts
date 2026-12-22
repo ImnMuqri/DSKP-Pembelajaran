@@ -1,3 +1,4 @@
+import { pintuPalsu } from '../src/bayar/palsu.ts'
 import type { FastifyInstance } from 'fastify'
 import type { Pool } from 'mysql2/promise'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -486,7 +487,7 @@ describe('fail', () => {
     const { join } = await import('node:path')
     const st = storanTempatan(mkdtempSync(join(tmpdir(), 'st-')), konfig)
     await st.simpan('d1/a.pdf', Buffer.from('%PDF-ujian'), 'application/pdf')
-    const app2 = await (await import('../src/aplikasi.ts')).binaAplikasi({ pool, konfig, storan: st })
+    const app2 = await (await import('../src/aplikasi.ts')).binaAplikasi({ pool, konfig, storan: st, pintu: pintuPalsu(konfig.urlApi) })
     const url = new URL(await st.pautan('d1/a.pdf', 'a.pdf', 60))
     const r = await app2.inject({ method: 'GET', url: url.pathname + url.search })
     expect(r.statusCode).toBe(200)

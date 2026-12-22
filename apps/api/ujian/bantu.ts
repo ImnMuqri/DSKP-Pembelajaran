@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import mysql from 'mysql2/promise'
 import type { Dokumen } from '@bahan/kongsi'
 import { binaAplikasi } from '../src/aplikasi.ts'
+import type { PintuBayar } from '../src/bayar/pintu.ts'
+import { pintuPalsu } from '../src/bayar/palsu.ts'
 import { bacaKonfig, type Konfig } from '../src/konfig.ts'
 import { migrasi } from '../src/db/migrasi.ts'
 import { bukaPangkalan, laksana } from '../src/db/pangkalan.ts'
@@ -60,10 +62,12 @@ export function konfigUjian(ubah: Partial<Konfig> = {}): Konfig {
   }
 }
 
-export async function aplikasiUjian(pool: mysql.Pool, ubah: Partial<Konfig> = {}) {
+/** `pintu` yang dikembalikan ialah pintu palsu (untuk `tanda`); `tambahan.pintu` menggantikan yang dipasang pada aplikasi. */
+export async function aplikasiUjian(pool: mysql.Pool, ubah: Partial<Konfig> = {}, tambahan: { pintu?: PintuBayar } = {}) {
   const konfig = konfigUjian(ubah)
+  const pintu = pintuPalsu(konfig.urlApi)
   const folder = mkdtempSync(join(tmpdir(), 'bahan-storan-'))
-  const app = await binaAplikasi({ pool, konfig, storan: storanTempatan(folder, konfig) })
+  const app = await binaAplikasi({ pool, konfig, storan: storanTempatan(folder, konfig), pintu: tambahan.pintu ?? pintu })
   /** Log masuk melalui laluan pembangunan dan pulangkan kuki sesi. */
   const masuk = async (emel: string, nama = 'Cikgu Ujian') => {
     const r = await app.inject({ method: 'GET', url: `/v1/auth/dev?emel=${encodeURIComponent(emel)}&nama=${encodeURIComponent(nama)}` })
@@ -72,7 +76,7 @@ export async function aplikasiUjian(pool: mysql.Pool, ubah: Partial<Konfig> = {}
     if (!kuki) throw new Error('tiada kuki sesi')
     return { sesi: kuki.value }
   }
-  return { app, konfig, masuk }
+  return { app, konfig, masuk, pintu }
 }
 
 /** Tandakan dokumen siap seperti yang akan dibuat oleh pekerja. */

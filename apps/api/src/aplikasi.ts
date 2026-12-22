@@ -6,6 +6,7 @@ import { RalatHttp, type Konteks } from './http.ts'
 import { muatPokok } from './kurikulum.ts'
 import { bacaSesi, laluanAuth } from './laluan/auth.ts'
 import { laluanAdmin } from './laluan/admin.ts'
+import { laluanBayar } from './laluan/bayar.ts'
 import { laluanDokumen } from './laluan/dokumen.ts'
 import { JENIS_KANDUNGAN } from './render/eksport.ts'
 import { kandunganLampiran } from './storan.ts'
@@ -56,5 +57,6 @@ export async function binaAplikasi(ktx: Konteks, log = false): Promise<FastifyIn
   laluanAuth(app, ktx)
   laluanDokumen(app, ktx)
   laluanAdmin(app, ktx)
+  laluanBayar(app, ktx)
   return app
 }

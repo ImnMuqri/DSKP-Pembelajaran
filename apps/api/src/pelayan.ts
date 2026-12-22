@@ -1,11 +1,16 @@
 import { binaAplikasi } from './aplikasi.ts'
+import { chip } from './bayar/chip.ts'
+import { pintuPalsu } from './bayar/palsu.ts'
 import { bukaPangkalan } from './db/pangkalan.ts'
 import { bacaKonfig } from './konfig.ts'
 import { binaStoran } from './storan.ts'
 
 const konfig = bacaKonfig()
 const pool = bukaPangkalan(konfig.pangkalan)
-const app = await binaAplikasi({ pool, konfig, storan: binaStoran(konfig) }, true)
+// Pintu palsu hanya tanpa kunci CHIP dan di luar produksi (bacaKonfig sudah menolak produksi tanpa kunci).
+if (!konfig.chip && konfig.produksi) throw new Error('CHIP diperlukan dalam produksi')
+const pintu = konfig.chip ? chip(konfig.chip) : pintuPalsu(konfig.urlApi)
+const app = await binaAplikasi({ pool, konfig, storan: binaStoran(konfig), pintu }, true)
 await app.listen({ port: konfig.port, host: '0.0.0.0' })
 
 for (const isyarat of ['SIGINT', 'SIGTERM'] as const) {

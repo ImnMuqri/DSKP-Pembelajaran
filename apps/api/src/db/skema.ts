@@ -246,4 +246,12 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
       ) WHERE kod_rujukan IS NULL`,
     ],
   },
+  {
+    nama: '003-harga-bayar',
+    sql: [
+      // Harga yang dibayar terakhir (katalog, bukan harga promo) dan nota (cth. "Bermula 3 Januari 2027") pada bayaran.
+      `ALTER TABLE langganan ADD COLUMN harga_sen INT NULL AFTER harga_kunci_sen`,
+      `ALTER TABLE pembayaran ADD COLUMN nota VARCHAR(300) NULL AFTER kod_promo, ADD COLUMN versi_harga VARCHAR(20) NULL AFTER nota`,
+    ],
+  },
 ]

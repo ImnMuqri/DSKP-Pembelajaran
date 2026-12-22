@@ -1,0 +1,189 @@
+import type { FastifyInstance, FastifyReply } from 'fastify'
+import { z } from 'zod'
+import { HAD_PENGASAS, PEK, PELAN, ELAUN_BULANAN, SkemaProduk, VERSI_HARGA_PELANCARAN, labelProduk, type Produk } from '@bahan/kongsi'
+import { langgananSemasa } from '../bayar/akaun.ts'
+import { hargakan, tarikhBM } from '../bayar/harga.ts'
+import type { PintuBayar } from '../bayar/pintu.ts'
+import { rujukanBayar, tunaikan } from '../bayar/tunai.ts'
+import { json, laksana, pilih, satu } from '../db/pangkalan.ts'
+import { RalatHttp, tiada, type Konteks } from '../http.ts'
+import { perluSesi } from './auth.ts'
+
+/** Checkout yang sama (pengguna, produk, promo) dalam tempoh ini dipulangkan semula, bukan dicipta baharu. */
+const MINIT_SEMULA = 30
+
+const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+/** Mesej ralat CHIP boleh memuatkan e-mel pelanggan: jangan log e-mel. */
+const tanpaEmel = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/[^\s"'<>,:]+@[^\s"'<>,]+/g, '***').slice(0, 300)
+
+type PintuPalsu = PintuBayar & { tanda(id: string, hasil: 'paid' | 'error'): void }
+const palsu = (p: PintuBayar): p is PintuPalsu => typeof (p as Partial<PintuPalsu>).tanda === 'function'
+
+const SkemaBeli = z.object({ produk: SkemaProduk, kodPromo: z.string().trim().min(1).max(40).optional() })
+
+export function laluanBayar(app: FastifyInstance, ktx: Konteks) {
+  const { pool, konfig } = ktx
+  const urlSelesai = (id: number | string) => `${konfig.urlWeb}/bayar/selesai/?id=${id}`
+
+  function ringkas(b: Record<string, any>) {
+    return {
+      id: Number(b.id), status: b.status as string, produk: json<Produk>(b.produk), amaunSen: Number(b.jumlah_sen),
+      resit: (b.no_resit as string | null) ?? null, nota: (b.nota as string | null) ?? null,
+      kaedah: (b.kaedah as string | null) ?? null, dibayarPada: b.dibayar_pada ? new Date(b.dibayar_pada).toISOString() : null,
+      dicipta: new Date(b.dicipta_pada).toISOString(),
+    }
+  }
+
+  app.get('/v1/pelan', async (req) => {
+    const semasa = req.pengguna ? await langgananSemasa(pool, req.pengguna.id) : null
+    const versi = semasa?.pengasas && semasa.versi_harga && PELAN.cikgu_plus.harga[semasa.versi_harga] ? (semasa.versi_harga as string) : VERSI_HARGA_PELANCARAN
+    const { n } = (await satu(pool, 'SELECT COUNT(*) n FROM pengasas'))!
+    const pelan = Object.fromEntries(
+      Object.entries(PELAN).map(([id, p]) => {
+        const h = p.harga[versi] ?? p.harga[VERSI_HARGA_PELANCARAN]!
+        return [id, { nama: p.nama, tersedia: p.tersedia, autoSen: h.autoSen, prabayarSen: h.prabayarSen }]
+      }),
+    )
+    return { versiHarga: versi, pengasasBaki: Math.max(0, HAD_PENGASAS - Number(n)), elaunBulanan: ELAUN_BULANAN, pek: PEK, pelan }
+  })
+
+  app.post('/v1/pembayaran', async (req) => {
+    const p = perluSesi(req)
+    const { produk, kodPromo } = SkemaBeli.parse(req.body)
+    const kod = kodPromo?.toUpperCase()
+    // Klik dua kali: satu permintaan pada satu masa bagi setiap pengguna, supaya yang kedua nampak checkout yang pertama.
+    const c = await pool.getConnection()
+    try {
+      const [[kunci]] = (await c.query(`SELECT GET_LOCK(?, 10) ok`, [`bayar:${p.id}`])) as unknown as [[{ ok: number | null }]]
+      if (kunci?.ok !== 1) throw new RalatHttp(503, 'Sila cuba lagi sebentar.')
+      try {
+        const sama = await satu(
+          c,
+          `SELECT id, respons_chip FROM pembayaran WHERE pengguna_id=? AND status='menunggu' AND chip_id IS NOT NULL
+            AND produk = CAST(? AS JSON) AND kod_promo <=> ? AND dicipta_pada > NOW(3) - INTERVAL ? MINUTE ORDER BY id DESC LIMIT 1`,
+          [p.id, JSON.stringify(produk), kod ?? null, MINIT_SEMULA],
+        )
+        const urlSama = sama && json<{ urlBayar?: string }>(sama.respons_chip)?.urlBayar
+        if (sama && urlSama) return { id: Number(sama.id), urlBayar: urlSama }
+
+        const harga = await hargakan(c, p.id, produk, kod)
+        const h = await laksana(
+          c,
+          `INSERT INTO pembayaran (pengguna_id, produk, jenis, jumlah_sen, kod_promo, nota, versi_harga, mula_pada) VALUES (?,?,?,?,?,?,?,?)`,
+          [p.id, JSON.stringify(produk), produk.jenis, harga.amaunSen, kod ?? null, harga.nota, harga.versiHarga, harga.mulaPada],
+        )
+        try {
+          const belian = await ktx.pintu.ciptaBelian({
+            rujukan: rujukanBayar(h.insertId), amaunSen: harga.amaunSen, emel: p.emel, produk: labelProduk(produk),
+            simpanKad: produk.jenis === 'pelan' && produk.cara === 'auto',
+            urlBerjaya: urlSelesai(h.insertId), urlGagal: urlSelesai(h.insertId), urlPanggilan: `${konfig.urlApi}/v1/chip/callback`,
+          })
+          await laksana(c, 'UPDATE pembayaran SET chip_id=?, respons_chip=? WHERE id=?', [belian.id, JSON.stringify({ urlBayar: belian.urlBayar }), h.insertId])
+          return { id: h.insertId, urlBayar: belian.urlBayar }
+        } catch (e) {
+          await laksana(c, 'DELETE FROM pembayaran WHERE id=? AND chip_id IS NULL', [h.insertId]).catch(() => {})
+          req.log.error({ mesej: tanpaEmel(e) }, 'Belian CHIP tidak dapat dicipta')
+          throw new RalatHttp(502, 'Pembayaran tidak dapat dimulakan sekarang. Sila cuba lagi.')
+        }
+      } finally {
+        await c.query('SELECT RELEASE_LOCK(?)', [`bayar:${p.id}`]).catch(() => {})
+      }
+    } finally {
+      c.release()
+    }
+  })
+
+  app.get<{ Params: { id: string } }>('/v1/pembayaran/:id', async (req) => {
+    const p = perluSesi(req)
+    const id = Number(req.params.id)
+    const b = Number.isSafeInteger(id) ? await satu(pool, 'SELECT * FROM pembayaran WHERE id=? AND pengguna_id=?', [id, p.id]) : undefined
+    if (!b) throw tiada()
+    return ringkas(b)
+  })
+
+  app.get('/v1/pembayaran', async (req) => {
+    const p = perluSesi(req)
+    const baris = await pilih(pool, `SELECT * FROM pembayaran WHERE pengguna_id=? AND status <> 'menunggu' ORDER BY id DESC LIMIT 100`, [p.id])
+    return baris.map(ringkas)
+  })
+
+  app.get<{ Params: { no: string } }>('/v1/resit/:no', async (req, reply) => {
+    const p = perluSesi(req)
+    const b = await satu(
+      pool,
+      `SELECT b.*, u.nama, u.emel FROM pembayaran b JOIN pengguna u ON u.id = b.pengguna_id WHERE b.no_resit=? AND b.status IN ('dibayar','dipulangkan')`,
+      [req.params.no.slice(0, 20)],
+    )
+    if (!b || (b.pengguna_id !== p.id && p.peranan !== 'admin')) throw tiada()
+    return halamanResit(reply, b)
+  })
+
+  function halamanResit(reply: FastifyReply, b: Record<string, any>) {
+    const produk = json<Produk>(b.produk)
+    const { nama, ssm } = konfig.perniagaan
+    const baris = (k: string, v: string) => `<tr><th>${k}</th><td>${v}</td></tr>`
+    const html = `<!doctype html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resit ${esc(b.no_resit)}</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:2rem auto;padding:0 1rem;color:#1a1a1a}
+h1{font-size:1.4rem;margin:0}p{margin:.2rem 0;color:#555}table{width:100%;border-collapse:collapse;margin-top:1.5rem}
+th{text-align:left;font-weight:500;color:#555;padding:.4rem 0;width:35%}td{padding:.4rem 0}.jumlah td{font-weight:700;font-size:1.2rem}
+@media print{body{margin:0}}</style></head><body>
+<h1>${esc(nama)}</h1><p>No. SSM: ${esc(ssm)}</p>
+<table>
+${baris('No. resit', esc(b.no_resit))}
+${baris('Tarikh', esc(tarikhBM(new Date(b.dibayar_pada))))}
+${baris('Pelanggan', `${esc(b.nama)} (${esc(b.emel)})`)}
+${baris('Perkara', esc(labelProduk(produk)))}
+${b.nota ? baris('Nota', esc(b.nota)) : ''}
+${b.kaedah ? baris('Kaedah', esc(b.kaedah)) : ''}
+<tr class="jumlah"><th>Jumlah</th><td>${esc(rm(Number(b.jumlah_sen)))}</td></tr>
+</table>
+<p style="margin-top:2rem">Terima kasih kerana menyokong ${esc(nama)}.</p>
+</body></html>`
+    return reply.header('content-type', 'text/html; charset=utf-8').header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'").header('cache-control', 'private, no-store').send(html)
+  }
+
+  // Panggilan balik CHIP: badan mentah diperlukan untuk menyemak tandatangan, jadi pengurai JSON hanya di sini.
+  app.register(async (sub) => {
+    sub.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, badan, selesai) => selesai(null, badan))
+    sub.post('/v1/chip/callback', async (req, reply) => {
+      const mentah = req.body as Buffer
+      const tanda = req.headers['x-signature']
+      if (!Buffer.isBuffer(mentah) || !ktx.pintu.sahkanPanggilan(mentah, typeof tanda === 'string' ? tanda : undefined)) {
+        throw new RalatHttp(401, 'Tandatangan tidak sah.')
+      }
+      let id: unknown
+      try {
+        id = (JSON.parse(mentah.toString('utf8')) as { id?: unknown })?.id
+      } catch {
+        id = undefined
+      }
+      // Hanya id digunakan; tunaikan mengambil semula belian daripada CHIP. Selepas pengesahan, sentiasa 200.
+      if (typeof id === 'string' && id.length > 0 && id.length <= 64) await tunaikan(ktx, id)
+      return reply.code(200).send({ ok: true })
+    })
+  })
+
+  // Pembangunan sahaja: tiada kunci CHIP, bukan produksi, dan pintu ialah yang palsu.
+  if (!konfig.chip && !konfig.produksi && palsu(ktx.pintu)) {
+    const pintu = ktx.pintu
+    app.get<{ Params: { id: string }; Querystring: { hasil?: string } }>('/v1/bayar/palsu/:id', async (req, reply) => {
+      const { id } = req.params
+      const b = /^[\w-]{1,64}$/.test(id) ? await satu(pool, 'SELECT id, jumlah_sen, produk FROM pembayaran WHERE chip_id=?', [id]) : undefined
+      if (!b) throw tiada()
+      const hasil = req.query.hasil
+      if (hasil !== 'paid' && hasil !== 'error') {
+        return reply.header('content-type', 'text/html; charset=utf-8').send(`<!doctype html>
+<html lang="ms"><head><meta charset="utf-8"><title>Bayar (palsu)</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:420px;margin:3rem auto;padding:0 1rem}a{display:inline-block;margin:.5rem .5rem 0 0;padding:.6rem 1.2rem;border-radius:8px;background:#1a1a1a;color:#fff;text-decoration:none}a.gagal{background:#b00020}</style></head><body>
+<h1>Bayar (pembangunan)</h1><p>${esc(labelProduk(json<Produk>(b.produk)))}: ${esc(rm(Number(b.jumlah_sen)))}</p>
+<a href="?hasil=paid">Bayar</a><a class="gagal" href="?hasil=error">Gagal</a></body></html>`)
+      }
+      pintu.tanda(id, hasil)
+      await tunaikan(ktx, id)
+      return reply.redirect(urlSelesai(Number(b.id)))
+    })
+  }
+}

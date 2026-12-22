@@ -30,9 +30,9 @@ export async function statusAkaun(db: Sambungan, penggunaId: number, kini: Date 
 
 const BULAN: Bulan[] = [1, 3, 12]
 
-/** Ringkasan langganan untuk `Pengguna.pelan`. Harga ialah harga terkunci, atau harga senarai pada versi langganan itu. */
+/** Ringkasan langganan untuk `Pengguna.pelan`. Harga ialah harga yang dibayar terakhir (`harga_sen`); baris lama tanpanya guna harga terkunci atau harga senarai. */
 export function ringkasanPelan(l: Baris): RingkasanPelan {
-  let harga = l.harga_kunci_sen === null ? null : Number(l.harga_kunci_sen)
+  let harga = l.harga_sen != null ? Number(l.harga_sen) : l.harga_kunci_sen == null ? null : Number(l.harga_kunci_sen)
   if (harga === null) {
     const senarai = PELAN[l.pelan as keyof typeof PELAN].harga[l.versi_harga ?? VERSI_HARGA_PELANCARAN] ?? Object.values(PELAN[l.pelan as keyof typeof PELAN].harga)[0]!
     if (l.cara === 'auto') harga = senarai.autoSen

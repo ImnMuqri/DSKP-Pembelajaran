@@ -1,4 +1,5 @@
 import type { Pool } from 'mysql2/promise'
+import type { PintuBayar } from './bayar/pintu.ts'
 import type { Konfig } from './konfig.ts'
 import type { Storan } from './storan.ts'
 
@@ -6,6 +7,7 @@ export interface Konteks {
   pool: Pool
   konfig: Konfig
   storan: Storan
+  pintu: PintuBayar
 }
 
 /** Ralat yang dipaparkan kepada pengguna. Mesej dalam BM, ringkas. */
