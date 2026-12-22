@@ -41,7 +41,7 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
     devLogin: !produksi && env.DEV_LOGIN === '1',
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { id: env.GOOGLE_CLIENT_ID, rahsia: env.GOOGLE_CLIENT_SECRET } : null,
     rahsia,
-    hadHarian: nombor('DAILY_LIMIT', 10),
+    hadHarian: nombor('DAILY_LIMIT', 15),
     hadBlok: nombor('BLOCK_REGEN_LIMIT', 40),
     cookieSameSite: env.COOKIE_SAMESITE === 'none' ? 'none' : 'lax',
     storan: env.R2_BUCKET

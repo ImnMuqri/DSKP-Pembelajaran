@@ -58,9 +58,9 @@ export function Ringkasan({ w, langkah, saya, children }: { w: Wizard; langkah: 
       {children}
       {langkah === 'pilihan' && r.success && (
         <p className="kecil redup" style={{ textAlign: 'center', fontWeight: 700, marginTop: 12 }}>
-          {saya.kuota.baki >= kosKuota(r.data)
-            ? `Guna ${kosKuota(r.data)} daripada ${saya.kuota.baki} janaan berbaki hari ini`
-            : saya.kuota.baki === 0 ? 'Had harian dicapai. Cuba lagi esok.' : `Permintaan ini memerlukan ${kosKuota(r.data)} janaan, tetapi hanya ${saya.kuota.baki} berbaki hari ini.`}
+          {saya.baki.jumlah >= kosKuota(r.data)
+            ? `Guna ${kosKuota(r.data)} daripada ${saya.baki.jumlah} set berbaki`
+            : saya.baki.jumlah === 0 ? 'Set anda sudah habis.' : `Permintaan ini memerlukan ${kosKuota(r.data)} set, tetapi hanya ${saya.baki.jumlah} berbaki.`}
         </p>
       )}
     </aside>

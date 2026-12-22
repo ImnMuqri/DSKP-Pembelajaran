@@ -11,7 +11,7 @@ function IsiProfil() {
   const simpan = useSimpanProfil()
   const qc = useQueryClient()
   const [keluar, setKeluar] = useState(false)
-  const peratus = Math.min(100, Math.round((p.kuota.guna / Math.max(1, p.kuota.had)) * 100))
+  const peratus = Math.min(100, Math.round((p.hadHarian.guna / Math.max(1, p.hadHarian.had)) * 100))
 
   async function logKeluar() {
     setKeluar(true)
@@ -24,8 +24,8 @@ function IsiProfil() {
     <div className="isi isi-sempit tindanan">
       <section className="kad" aria-labelledby="kuota">
         <h2 id="kuota" style={{ fontSize: 22 }}>Kuota hari ini</h2>
-        <p style={{ margin: '10px 0' }}><strong>{p.kuota.guna}</strong> daripada {p.kuota.had} janaan digunakan · {p.kuota.baki} berbaki</p>
-        <div className="kemajuan" role="progressbar" aria-valuemin={0} aria-valuemax={p.kuota.had} aria-valuenow={p.kuota.guna} aria-label="Kuota digunakan">
+        <p style={{ margin: '10px 0' }}><strong>{p.baki.jumlah}</strong> set berbaki · {p.hadHarian.guna} daripada {p.hadHarian.had} janaan digunakan hari ini</p>
+        <div className="kemajuan" role="progressbar" aria-valuemin={0} aria-valuemax={p.hadHarian.had} aria-valuenow={p.hadHarian.guna} aria-label="Kuota digunakan">
           <div style={{ width: `${peratus}%` }} />
         </div>
         <p className="kecil redup" style={{ marginTop: 8 }}>Kuota bermula semula setiap tengah malam.</p>

@@ -1,10 +1,12 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomInt } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { Pengguna } from '@bahan/kongsi'
 import { json, laksana, satu } from '../db/pangkalan.ts'
 import { RalatHttp, type Konteks, type PenggunaSesi } from '../http.ts'
 import { gunaHariIni } from '../kuota.ts'
+import { bakiSet, sediaPercuma } from '../lejar.ts'
+import { ringkasanPelan, statusAkaun } from '../bayar/akaun.ts'
 
 const HARI_SESI = 30
 export const hashToken = (t: string) => createHash('sha256').update(t).digest('hex')
@@ -31,19 +33,49 @@ export function perluAdmin(req: FastifyRequest): PenggunaSesi {
 }
 
 export async function profil(ktx: Konteks, p: PenggunaSesi): Promise<Pengguna> {
+  const kini = new Date()
   const { guna } = await gunaHariIni(ktx.pool, p.id)
-  const had = ktx.konfig.hadHarian
+  const [baki, { berbayar, langganan }, rujukan] = await Promise.all([
+    bakiSet(ktx.pool, p.id, kini),
+    statusAkaun(ktx.pool, p.id, kini),
+    satu(ktx.pool, 'SELECT kod_rujukan FROM pengguna WHERE id=?', [p.id]),
+  ])
+  const elaun = langganan?.elaun_seterusnya
+  baki.elaunSeterusnya = elaun && new Date(elaun).getTime() > kini.getTime() ? new Date(elaun).toISOString() : null
+  baki.blok.berbayar = berbayar
   return {
     id: p.id, nama: p.nama, emel: p.emel, sekolah: p.sekolah, tahun: p.tahun, peranan: p.peranan,
     sudahOnboarding: p.onboarding_pada !== null,
-    kuota: { had, guna, baki: Math.max(0, had - guna) },
+    baki,
+    pelan: langganan ? ringkasanPelan(langganan) : null,
+    kodRujukan: rujukan?.kod_rujukan ?? '',
+    hadHarian: { had: ktx.konfig.hadHarian, guna },
   }
+}
+
+/** Tiada 0/O/1/I/L supaya kod mudah disebut dan ditaip. */
+const ABJAD_RUJUKAN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+const kodRujukanBaharu = () => Array.from({ length: 8 }, () => ABJAD_RUJUKAN[randomInt(ABJAD_RUJUKAN.length)]).join('')
+
+async function tetapkanKodRujukan(ktx: Konteks, penggunaId: number) {
+  for (let i = 0; i < 5; i++) {
+    try {
+      await laksana(ktx.pool, 'UPDATE pengguna SET kod_rujukan=? WHERE id=? AND kod_rujukan IS NULL', [kodRujukanBaharu(), penggunaId])
+      return
+    } catch (e) {
+      if ((e as { code?: string })?.code !== 'ER_DUP_ENTRY') throw e
+    }
+  }
+  throw new Error('Kod rujukan tidak dapat dijana')
 }
 
 async function ciptaSesi(ktx: Konteks, reply: FastifyReply, google: { id: string; emel: string; nama: string }) {
   await laksana(ktx.pool, `INSERT INTO pengguna (google_id, emel, nama, tahun) VALUES (?,?,?, JSON_ARRAY())
     ON DUPLICATE KEY UPDATE emel=VALUES(emel)`, [google.id, google.emel, google.nama.slice(0, 120)])
-  const p = (await satu(ktx.pool, 'SELECT id FROM pengguna WHERE google_id=?', [google.id]))!
+  const p = (await satu(ktx.pool, 'SELECT id, kod_rujukan FROM pengguna WHERE google_id=?', [google.id]))!
+  // Kedua-duanya selamat diulang pada setiap log masuk: pemberian percuma berkunci sekali seumur akaun.
+  await sediaPercuma(ktx.pool, p.id)
+  if (!p.kod_rujukan) await tetapkanKodRujukan(ktx, p.id)
   const token = randomBytes(32).toString('base64url')
   await laksana(ktx.pool, 'INSERT INTO sesi (token_hash, pengguna_id, tamat_pada) VALUES (?,?, NOW(3) + INTERVAL ? DAY)', [hashToken(token), p.id, HARI_SESI])
   await laksana(ktx.pool, 'DELETE FROM sesi WHERE pengguna_id=? AND tamat_pada < NOW(3)', [p.id])

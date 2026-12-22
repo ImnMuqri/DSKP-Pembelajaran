@@ -2,7 +2,8 @@ import type { Pool } from 'mysql2/promise'
 import type { Konfig } from '../konfig.ts'
 import { hariIni, pulangKuota, pulangKuotaBlok } from '../kuota.ts'
 import type { Storan } from '../storan.ts'
-import { laksana, satu } from '../db/pangkalan.ts'
+import { json, laksana, satu } from '../db/pangkalan.ts'
+import { pulang } from '../lejar.ts'
 import { denyut, pulihTergantung, tandaGagal, tandaSelesai, tuntut, type KesanGagal, type Kerja, type Lorong } from './baris.ts'
 import { janaDokumen, janaSemulaBlok } from './jana.ts'
 import type { Penulis } from './penulis.ts'
@@ -43,9 +44,14 @@ export function kesanGagal(ktx: Pick<KonteksPekerja, 'pool'>): KesanGagal {
     if (k.jenis === 'jana') {
       await laksana(ktx.pool, `UPDATE dokumen SET status='failed', ralat=?, peringkat=NULL, butiran_peringkat=NULL WHERE id=? AND status <> 'done'`, [MESEJ_GAGAL, k.dokumen_id])
       await pulangKuota(ktx.pool, k.dokumen_id)
+      await pulang(ktx.pool, { kunciUnik: `pulang:dok:${k.dokumen_id}`, dokumenId: k.dokumen_id })
     } else if (k.jenis === 'jana_blok') {
-      const d = await satu(ktx.pool, 'SELECT pengguna_id FROM dokumen WHERE id=?', [k.dokumen_id])
-      if (d) await pulangKuotaBlok(ktx.pool, d.pengguna_id, hariIni(new Date(k.dicipta_pada)))
+      if (json<{ dariLejar?: boolean }>(k.muatan ?? {}).dariLejar) {
+        await pulang(ktx.pool, { kunciUnik: `pulang:kerja:${k.id}`, kerjaId: k.id })
+      } else {
+        const d = await satu(ktx.pool, 'SELECT pengguna_id FROM dokumen WHERE id=?', [k.dokumen_id])
+        if (d) await pulangKuotaBlok(ktx.pool, d.pengguna_id, hariIni(new Date(k.dicipta_pada)))
+      }
     }
   }
 }

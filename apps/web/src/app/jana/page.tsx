@@ -102,7 +102,7 @@ function Jana() {
 
   const permintaan = binaPermintaan(w)
   const kos = permintaan.success ? kosKuota(permintaan.data) : 1
-  const kuotaCukup = saya.kuota.baki >= kos
+  const kuotaCukup = saya.baki.jumlah >= kos
   const boleh = bolehTerus(w, langkah)
 
   const butang = langkah === 'pilihan' ? (

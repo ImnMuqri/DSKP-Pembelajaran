@@ -4,6 +4,7 @@ import type { Pool } from 'mysql2/promise'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SkemaDokumen, adalahSoalan, semuaBlok, type DokumenPenuh, type Pengguna } from '@bahan/kongsi'
 import { laksana, pilih, satu } from '../src/db/pangkalan.ts'
+import { beriKantung } from '../src/lejar.ts'
 import { MAKS_CUBAAN, pulihTergantung, tuntut } from '../src/pekerja/baris.ts'
 import { kesanGagal, prosesSatu, type KonteksPekerja } from '../src/pekerja/gelung.ts'
 import { penulisContoh } from '../src/pekerja/penulis-contoh.ts'
@@ -39,7 +40,8 @@ async function cipta(body: object = PERMINTAAN, emel = 'p@x.my') {
   return { sesi, id: r.json<{ id: string }>().id }
 }
 const dapat = async (sesi: string, id: string) => (await app.inject({ method: 'GET', url: `/v1/generations/${id}`, cookies: { sesi } })).json<DokumenPenuh>()
-const kuota = async (sesi: string) => (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>().kuota
+const saya = async (sesi: string) => (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
+const kuota = async (sesi: string) => (await saya(sesi)).hadHarian
 
 const SEMUA_JENIS = [
   { nama: 'lembaran kerja', body: PERMINTAAN },
@@ -121,6 +123,7 @@ describe('kegagalan dan pemulihan', () => {
   it('dicuba semula, kemudian gagal dan kuota dipulangkan sekali', async () => {
     const { sesi, id } = await cipta()
     expect((await kuota(sesi)).guna).toBe(1)
+    expect((await saya(sesi)).baki.jumlah).toBe(2)
     await laksana(pool, 'UPDATE penggunaan SET kiraan = kiraan + 1') // guna lain, supaya pemulangan berganda kelihatan
     for (let i = 1; i < MAKS_CUBAAN; i++) {
       await prosesSatu(konteks(rosak()), 'jana')
@@ -134,11 +137,35 @@ describe('kegagalan dan pemulihan', () => {
     expect(d.ralat).toContain('Kuota cikgu tidak digunakan')
     expect(d.ralat).not.toContain('API')
     expect((await kuota(sesi)).guna).toBe(1)
+    expect((await saya(sesi)).baki.jumlah).toBe(3)
     const k = await satu(pool, 'SELECT status, cubaan, ralat FROM kerja WHERE dokumen_id=?', [id])
     expect(k).toMatchObject({ status: 'failed', cubaan: 3, ralat: 'API tidak tersedia' })
     // Sapuan pemulihan selepas itu tidak memulangkan kuota sekali lagi.
     await kesanGagal({ pool })({ id: 0, dokumen_id: id, jenis: 'jana' } as never, 'x')
     expect((await kuota(sesi)).guna).toBe(1)
+    expect((await saya(sesi)).baki.jumlah).toBe(3)
+  })
+
+  it('janaan gagal memulangkan set ke kantung asal', async () => {
+    const { sesi, id } = await cipta(PERMINTAAN, 'asal@x.my')
+    const p = await satu(pool, 'SELECT id FROM pengguna WHERE emel=?', ['asal@x.my'])
+    // Kantung yang luput lebih awal digunakan dahulu; set percuma kekal tidak disentuh.
+    const luput = new Date(Date.now() + 3600_000)
+    await beriKantung(pool, { penggunaId: p!.id, unit: 'set', jumlah: 5, sumber: 'elaun', luputPada: luput })
+    const { id: id2 } = (await app.inject({ method: 'POST', url: '/v1/generations', cookies: { sesi }, payload: PERMINTAAN })).json<{ id: string }>()
+    const gunaDari = await satu(pool, `SELECT k.sumber, k.id FROM lejar l JOIN kantung k ON k.id=l.kantung_id WHERE l.dokumen_id=? AND l.sebab='guna'`, [id2])
+    expect(gunaDari!.sumber).toBe('elaun')
+    expect((await saya(sesi)).baki.jumlah).toBe(6)
+    for (let i = 0; i < MAKS_CUBAAN; i++) await prosesSatu(konteks(rosak()), 'jana')
+    // Dua dokumen gagal (yang pertama di hadapan baris, yang kedua kemudian).
+    expect((await dapat(sesi, id)).status).toBe('failed')
+    await laksana(pool, `UPDATE kerja SET cubaan=? WHERE dokumen_id=?`, [MAKS_CUBAAN, id2])
+    for (let i = 0; i < MAKS_CUBAAN; i++) await prosesSatu(konteks(rosak()), 'jana')
+    expect((await dapat(sesi, id2)).status).toBe('failed')
+    expect((await saya(sesi)).baki.jumlah).toBe(8)
+    const asal = await satu(pool, 'SELECT baki FROM kantung WHERE id=?', [gunaDari!.id])
+    expect(Number(asal!.baki)).toBe(5)
+    expect((await satu(pool, `SELECT COUNT(*) n FROM lejar WHERE sebab='pulang'`))!.n).toBe(2)
   })
 
   it('kerja yang terhenti pada cubaan terakhir ditanda gagal dan kuota dipulangkan tepat sekali', async () => {
@@ -152,6 +179,7 @@ describe('kegagalan dan pemulihan', () => {
     await pulihTergantung(pool, kesanGagal({ pool }))
     expect((await dapat(sesi, id)).status).toBe('failed')
     expect((await kuota(sesi)).guna).toBe(1)
+    expect((await saya(sesi)).baki.jumlah).toBe(2) // satu set dipulangkan, dokumen kedua masih beratur
   })
 
   it('kerja terhenti sebelum cubaan terakhir dibariskan semula', async () => {
@@ -245,8 +273,10 @@ describe('jana semula blok', () => {
     expect(akhir.kandungan).toEqual(tanpa)
   })
 
-  it('kegagalan muktamad memulangkan had blok', async () => {
+  it('kegagalan muktamad memulangkan had blok akaun berbayar', async () => {
     const { sesi, id, d } = await siapDijana()
+    const p = await satu(pool, 'SELECT id FROM pengguna')
+    await beriKantung(pool, { penggunaId: p!.id, unit: 'set', jumlah: 10, sumber: 'pek', luputPada: null })
     const s1 = semuaBlok(d.kandungan!).find((b) => adalahSoalan(b.jenis))!
     await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/${s1.id}/regenerate`, cookies: { sesi }, payload: {} })
     expect((await satu(pool, 'SELECT kiraan_blok FROM penggunaan'))!.kiraan_blok).toBe(1)
@@ -255,5 +285,21 @@ describe('jana semula blok', () => {
     expect((await satu(pool, 'SELECT kiraan_blok FROM penggunaan'))!.kiraan_blok).toBe(0)
     expect((await dapat(sesi, id)).kandungan).toEqual(d.kandungan)
     expect((await pilih(pool, `SELECT status FROM kerja WHERE jenis='jana_blok'`))[0]!.status).toBe('failed')
+  })
+
+  it('akaun percuma jana semula blok guna kantung blok; gagal dipulangkan', async () => {
+    const { sesi, id, d } = await siapDijana()
+    const s1 = semuaBlok(d.kandungan!).find((b) => adalahSoalan(b.jenis))!
+    await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/${s1.id}/regenerate`, cookies: { sesi }, payload: {} })
+    expect((await saya(sesi)).baki.blok.percumaBaki).toBe(9)
+    expect((await satu(pool, 'SELECT kiraan_blok FROM penggunaan'))!.kiraan_blok).toBe(0)
+    const rosak: Penulis = { ...penulisContoh(), blok: async () => { throw new Error('gagal') } }
+    for (let i = 0; i < MAKS_CUBAAN; i++) await prosesSatu(konteks(rosak), 'jana')
+    expect((await saya(sesi)).baki.blok.percumaBaki).toBe(10)
+    // Panggilan kesan berulang tidak memulangkan dua kali.
+    const k = (await satu(pool, `SELECT id, dokumen_id, jenis, muatan, dicipta_pada FROM kerja WHERE jenis='jana_blok'`))!
+    await kesanGagal({ pool })({ ...k, muatan: k.muatan } as never, 'x')
+    expect((await saya(sesi)).baki.blok.percumaBaki).toBe(10)
+    expect((await satu(pool, `SELECT COUNT(*) n FROM lejar WHERE sebab='pulang'`))!.n).toBe(1)
   })
 })

@@ -4,13 +4,16 @@ import {
   JENIS, KEMAHIRAN, SkemaDokumen, SkemaPermintaan, kosKuota, semuaBlok, tajukAutomatik,
   type DokumenPenuh, type SenaraiDokumen,
 } from '@bahan/kongsi'
-import { json, laksana, pilih, satu, transaksi } from '../db/pangkalan.ts'
+import { cubaSemulaBuntu, json, laksana, pilih, satu, transaksi } from '../db/pangkalan.ts'
+import { langgananSemasa, statusAkaun } from '../bayar/akaun.ts'
 import { hashEksport, idBaharu, keRingkasan, muatDokumen, namaFail } from '../dokumen.ts'
-import { RalatHttp, kuotaHabis, tiada, type Konteks } from '../http.ts'
+import { RalatHttp, blokHabis, kuotaHabis, setHabis, tiada, type Konteks } from '../http.ts'
+import { ambil } from '../lejar.ts'
 import { ambilKuota, hariIni, sediaBarisKuota } from '../kuota.ts'
 import { perluSesi } from './auth.ts'
 
 const SAAT_PAUTAN = 300
+class TiadaSet extends Error {}
 const SkemaEksport = z.object({ format: z.enum(['pdf', 'docx']), salinan: z.enum(['murid', 'guru']) })
 
 export function laluanDokumen(app: FastifyInstance, ktx: Konteks) {
@@ -42,15 +45,24 @@ export function laluanDokumen(app: FastifyInstance, ktx: Konteks) {
     const tarikh = hariIni()
     await sediaBarisKuota(pool, p.id, tarikh)
     const id = idBaharu()
-    await transaksi(pool, async (c) => {
-      if (!(await ambilKuota(c, p.id, kos, konfig.hadHarian, 'kiraan', tarikh))) throw kuotaHabis()
-      await laksana(c, `INSERT INTO dokumen (id, pengguna_id, jenis, tajuk, tahun, tema, permintaan, kos_kuota, tarikh_kuota)
-        VALUES (?,?,?,?,?,?,?,?,?)`, [
-        id, p.id, minta.jenis, tajukAutomatik(minta), minta.tahun, JSON.stringify(minta.tema), JSON.stringify(minta), kos, tarikh,
-      ])
-      for (const s of sp) await laksana(c, 'INSERT INTO dokumen_sp (dokumen_id, sp_id) VALUES (?,?)', [id, s.id])
-      await laksana(c, `INSERT INTO kerja (dokumen_id, jenis, lorong, muatan) VALUES (?, 'jana', 'jana', JSON_OBJECT())`, [id])
-    })
+    try {
+      // Had harian dahulu, kemudian set daripada lejar; kedua-duanya dibatalkan bersama jika salah satu gagal.
+      await cubaSemulaBuntu(() => transaksi(pool, async (c) => {
+        if (!(await ambilKuota(c, p.id, kos, konfig.hadHarian, 'kiraan', tarikh))) throw kuotaHabis()
+        await laksana(c, `INSERT INTO dokumen (id, pengguna_id, jenis, tajuk, tahun, tema, permintaan, kos_kuota, tarikh_kuota)
+          VALUES (?,?,?,?,?,?,?,?,?)`, [
+          id, p.id, minta.jenis, tajukAutomatik(minta), minta.tahun, JSON.stringify(minta.tema), JSON.stringify(minta), kos, tarikh,
+        ])
+        if (!(await ambil(c, { penggunaId: p.id, unit: 'set', jumlah: kos, dokumenId: id }))) throw new TiadaSet()
+        for (const s of sp) await laksana(c, 'INSERT INTO dokumen_sp (dokumen_id, sp_id) VALUES (?,?)', [id, s.id])
+        await laksana(c, `INSERT INTO kerja (dokumen_id, jenis, lorong, muatan) VALUES (?, 'jana', 'jana', JSON_OBJECT())`, [id])
+      }))
+    } catch (e) {
+      if (!(e instanceof TiadaSet)) throw e
+      const l = await langgananSemasa(pool, p.id)
+      const seterusnya = l?.elaun_seterusnya && new Date(l.elaun_seterusnya).getTime() > Date.now() ? new Date(l.elaun_seterusnya).toISOString() : null
+      throw setHabis(seterusnya)
+    }
     return reply.code(201).send({ id })
   })
 
@@ -137,15 +149,18 @@ export function laluanDokumen(app: FastifyInstance, ktx: Konteks) {
     const kandungan = siap(d)
     if (!semuaBlok(kandungan).some((b) => b.id === req.params.blokId)) throw new RalatHttp(404, 'Blok tidak dijumpai.')
     await sediaBarisKuota(pool, p.id)
-    await transaksi(pool, async (c) => {
+    // Akaun berbayar: had blok harian. Akaun percuma: kantung blok dalam lejar.
+    const { berbayar } = await statusAkaun(pool, p.id)
+    await cubaSemulaBuntu(() => transaksi(pool, async (c) => {
       // Kunci baris dokumen supaya dua permintaan untuk blok yang sama tidak kedua-duanya beratur.
       await satu(c, 'SELECT id FROM dokumen WHERE id=? FOR UPDATE', [d.id])
       const sedang = await pilih(c, `SELECT muatan FROM kerja WHERE dokumen_id=? AND jenis='jana_blok' AND status IN ('queued','running')`, [d.id])
       if (sedang.some((k) => json<{ blokId: string }>(k.muatan).blokId === req.params.blokId)) throw new RalatHttp(409, 'Blok ini sedang dijana semula.')
-      if (!(await ambilKuota(c, p.id, 1, konfig.hadBlok, 'kiraan_blok'))) throw new RalatHttp(429, 'Had jana semula hari ini dicapai. Cuba lagi esok.')
-      const muatan = nota ? { blokId: req.params.blokId, nota } : { blokId: req.params.blokId }
-      await laksana(c, `INSERT INTO kerja (dokumen_id, jenis, lorong, muatan) VALUES (?, 'jana_blok', 'jana', ?)`, [d.id, JSON.stringify(muatan)])
-    })
+      if (berbayar && !(await ambilKuota(c, p.id, 1, konfig.hadBlok, 'kiraan_blok'))) throw new RalatHttp(429, 'Had jana semula hari ini dicapai. Cuba lagi esok.')
+      const muatan = { blokId: req.params.blokId, ...(nota ? { nota } : {}), ...(berbayar ? {} : { dariLejar: true }) }
+      const h = await laksana(c, `INSERT INTO kerja (dokumen_id, jenis, lorong, muatan) VALUES (?, 'jana_blok', 'jana', ?)`, [d.id, JSON.stringify(muatan)])
+      if (!berbayar && !(await ambil(c, { penggunaId: p.id, unit: 'blok', jumlah: 1, kerjaId: h.insertId }))) throw blokHabis()
+    }))
     return reply.code(202).send({ menunggu: true })
   })
 

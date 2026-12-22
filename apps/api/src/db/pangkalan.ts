@@ -51,5 +51,17 @@ export async function transaksi<T>(pool: Pool, fn: (c: PoolConnection) => Promis
   }
 }
 
+/** Jalankan fn semula jika MySQL memilihnya sebagai mangsa kebuntuan, sehingga `cubaan` kali kesemuanya. */
+export async function cubaSemulaBuntu<T>(fn: () => Promise<T>, cubaan = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if ((e as { code?: string })?.code === 'ER_LOCK_DEADLOCK' && i < cubaan) continue
+      throw e
+    }
+  }
+}
+
 /** mysql2 memulangkan lajur JSON sebagai objek, tetapi sesetengah pemacu memberi rentetan. */
 export const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T

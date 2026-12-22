@@ -15,7 +15,7 @@ import { Rangka, panggilan, useSesi } from '../komponen/Rangka.tsx'
 
 function ButangJana({ besar = true }: { besar?: boolean }) {
   const p = useSesi()
-  const habis = p.kuota.baki <= 0
+  const habis = p.baki.jumlah <= 0 || p.hadHarian.guna >= p.hadHarian.had
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 }}>
       {habis ? (
@@ -24,7 +24,7 @@ function ButangJana({ besar = true }: { besar?: boolean }) {
         <Link href="/jana/" className="btn btn-utama" style={besar ? undefined : { fontSize: 18 }}><Ikon n="tambah" tebal={2.6} /> Jana bahan baharu</Link>
       )}
       <span style={{ fontWeight: 700, fontSize: 14, color: '#D9D5FA' }}>
-        {habis ? 'Had harian dicapai. Cuba lagi esok.' : `${p.kuota.baki} daripada ${p.kuota.had} janaan berbaki hari ini`}
+        {p.baki.jumlah <= 0 ? 'Set anda sudah habis.' : habis ? 'Had harian dicapai. Cuba lagi esok.' : `${p.baki.jumlah} set berbaki`}
       </span>
     </div>
   )
@@ -88,13 +88,13 @@ function Terkini() {
           <div style={{ flex: '1 1 260px' }}>
             <h3 style={{ fontSize: 24 }}>Pustaka cikgu masih kosong. Jom jana bahan pertama!</h3>
             <p className="redup" style={{ margin: '8px 0 16px' }}>Pilih jenis bahan di atas, atau mula dari awal.</p>
-            {p.kuota.baki > 0 && <Link href="/jana/" className="btn btn-utama" style={{ fontSize: 18 }}><Ikon n="tambah" /> Jana bahan baharu</Link>}
+            {p.baki.jumlah > 0 && <Link href="/jana/" className="btn btn-utama" style={{ fontSize: 18 }}><Ikon n="tambah" /> Jana bahan baharu</Link>}
           </div>
         </div>
       ) : (
         <>
           <div className="grid grid-3">{terkini.map((d) => <KadDokumen key={d.id} d={d} baris />)}</div>
-          {p.kuota.baki > 0 && (
+          {p.baki.jumlah > 0 && (
             <button className="btn-pautan" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 14 }} onClick={janaLagi}>
               <Ikon n="ulang" /> Jana lagi dengan tetapan sama
             </button>

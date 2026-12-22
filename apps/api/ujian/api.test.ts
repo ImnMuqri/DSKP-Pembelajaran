@@ -4,25 +4,37 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { DokumenPenuh, PokokKurikulum, Pengguna, SenaraiDokumen } from '@bahan/kongsi'
 import { laksana, pilih, satu } from '../src/db/pangkalan.ts'
 import { importKurikulum } from '../src/kurikulum.ts'
+import { beriKantung } from '../src/lejar.ts'
 import { pulangKuota } from '../src/kuota.ts'
 import { KANDUNGAN, PERMINTAAN, aplikasiUjian, bacaFailKurikulum, kosongkanPengguna, sediaPangkalan, siapkan } from './bantu.ts'
 
 let pool: Pool
 let app: FastifyInstance
 let masuk: (emel: string, nama?: string) => Promise<{ sesi: string }>
+/** Had harian tinggi supaya hanya baki set yang menghalang. */
+let besar: Awaited<ReturnType<typeof aplikasiUjian>>
 
 beforeAll(async () => {
   pool = await sediaPangkalan()
   ;({ app, masuk } = await aplikasiUjian(pool))
+  besar = await aplikasiUjian(pool, { hadHarian: 15 })
 })
 afterAll(async () => {
+  await besar?.app.close()
   await app?.close()
   await pool?.end()
 })
 beforeEach(async () => kosongkanPengguna(pool))
 
-const cipta = (sesi: string, body: unknown = PERMINTAAN) =>
-  app.inject({ method: 'POST', url: '/v1/generations', cookies: { sesi }, payload: body as object })
+const cipta = (sesi: string, body: unknown = PERMINTAAN, a: FastifyInstance = app) =>
+  a.inject({ method: 'POST', url: '/v1/generations', cookies: { sesi }, payload: body as object })
+const baki = async (sesi: string, a: FastifyInstance = app) => (await a.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
+const beriPek = async (emel: string, jumlah = 10) => {
+  const { sesi } = await masuk(emel)
+  const p = await satu(pool, 'SELECT id FROM pengguna WHERE emel=?', [emel])
+  await beriKantung(pool, { penggunaId: p!.id, unit: 'set', jumlah, sumber: 'pek', luputPada: null })
+  return sesi
+}
 
 describe('kurikulum', () => {
   it('memulangkan pokok penuh tanpa sesi', async () => {
@@ -73,7 +85,22 @@ describe('auth dan profil', () => {
     expect(r.statusCode).toBe(200)
     const p = r.json<Pengguna>()
     expect(p).toMatchObject({ nama: 'Cikgu Aminah', emel: 'a@moe-dl.edu.my', peranan: 'guru', sudahOnboarding: false, tahun: [] })
-    expect(p.kuota).toEqual({ had: 3, guna: 0, baki: 3 })
+    expect(p.hadHarian).toEqual({ had: 3, guna: 0 })
+    expect(p.pelan).toBeNull()
+    expect(p.kodRujukan).toMatch(/^[A-HJ-NP-Z2-9]{8}$/)
+  })
+
+  it('pengguna baharu mendapat 3 set dan 10 blok percuma', async () => {
+    const { sesi } = await masuk('percuma@x.my')
+    const p = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
+    expect(p.baki.jumlah).toBe(3)
+    expect(p.baki.kekal).toBe(3)
+    expect(p.baki.blok).toEqual({ percumaBaki: 10, berbayar: false })
+    // Log masuk semula tidak memberi lagi.
+    await masuk('percuma@x.my')
+    const lagi = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
+    expect(lagi.baki.jumlah).toBe(3)
+    expect(lagi.kodRujukan).toBe(p.kodRujukan)
   })
 
   it('kuki sesi disimpan sebagai hash sahaja', async () => {
@@ -133,7 +160,10 @@ describe('mencipta dokumen dan kuota', () => {
     expect(k).toHaveLength(1)
     expect(k[0]).toMatchObject({ jenis: 'jana', lorong: 'jana', status: 'queued' })
     const me = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
-    expect(me.kuota).toEqual({ had: 3, guna: 1, baki: 2 })
+    expect(me.hadHarian).toEqual({ had: 3, guna: 1 })
+    expect(me.baki.jumlah).toBe(2)
+    const l = await pilih(pool, `SELECT jumlah, sebab FROM lejar WHERE dokumen_id=?`, [id])
+    expect(l).toEqual([{ jumlah: -1, sebab: 'guna' }])
   })
 
   it('menolak SP daripada kemahiran lain, tema tiada dan permintaan rosak', async () => {
@@ -144,7 +174,8 @@ describe('mencipta dokumen dan kuota', () => {
     expect((await cipta(sesi, { ...PERMINTAAN, tahun: 4 })).statusCode).toBe(400)
     expect((await cipta(sesi, { jenis: 'x' })).statusCode).toBe(400)
     const me = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
-    expect(me.kuota.guna).toBe(0)
+    expect(me.hadHarian.guna).toBe(0)
+    expect(me.baki.jumlah).toBe(3)
   })
 
   it('dua permintaan serentak di hujung kuota: hanya satu lepas', async () => {
@@ -157,6 +188,39 @@ describe('mencipta dokumen dan kuota', () => {
     expect((await pilih(pool, 'SELECT * FROM dokumen')).length).toBe(3)
   })
 
+  it('set keempat ditolak 402 set_habis', async () => {
+    const { sesi } = await besar.masuk('empat@x.my')
+    for (let i = 0; i < 3; i++) expect((await cipta(sesi, PERMINTAAN, besar.app)).statusCode).toBe(201)
+    const r = await cipta(sesi, PERMINTAAN, besar.app)
+    expect(r.statusCode).toBe(402)
+    expect(r.json()).toEqual({ ralat: 'Set anda sudah habis.', kod: 'set_habis', elaunSeterusnya: null })
+    expect(await pilih(pool, 'SELECT id FROM dokumen')).toHaveLength(3)
+    // Penolakan tidak menggunakan had harian.
+    expect((await baki(sesi, besar.app)).hadHarian.guna).toBe(3)
+  })
+
+  it('had harian dicapai walaupun set masih ada: 429 had_harian', async () => {
+    const kecil = await aplikasiUjian(pool, { hadHarian: 1 })
+    const { sesi } = await kecil.masuk('had@x.my')
+    const p = await satu(pool, 'SELECT id FROM pengguna WHERE emel=?', ['had@x.my'])
+    await beriKantung(pool, { penggunaId: p!.id, unit: 'set', jumlah: 10, sumber: 'pek', luputPada: null })
+    expect((await cipta(sesi, PERMINTAAN, kecil.app)).statusCode).toBe(201)
+    const r = await cipta(sesi, PERMINTAAN, kecil.app)
+    expect(r.statusCode).toBe(429)
+    expect(r.json()).toMatchObject({ kod: 'had_harian', ralat: 'Had harian dicapai. Cuba lagi esok.' })
+    expect((await baki(sesi, kecil.app)).baki.jumlah).toBe(12)
+    await kecil.app.close()
+  })
+
+  it('dua permintaan serentak dengan baki 1: satu 201, satu 402', async () => {
+    const { sesi } = await besar.masuk('satu@x.my')
+    for (let i = 0; i < 2; i++) expect((await cipta(sesi, PERMINTAAN, besar.app)).statusCode).toBe(201)
+    const hasil = await Promise.all([cipta(sesi, PERMINTAAN, besar.app), cipta(sesi, PERMINTAAN, besar.app)])
+    expect(hasil.map((r) => r.statusCode).sort()).toEqual([201, 402])
+    expect(await pilih(pool, 'SELECT id FROM dokumen')).toHaveLength(3)
+    expect((await baki(sesi, besar.app)).baki.jumlah).toBe(0)
+  })
+
   it('permintaan serentak pada hari baharu tidak buntu', async () => {
     const { sesi } = await masuk('g2@x.my')
     const hasil = await Promise.all([cipta(sesi), cipta(sesi), cipta(sesi), cipta(sesi), cipta(sesi)])
@@ -164,11 +228,14 @@ describe('mencipta dokumen dan kuota', () => {
   })
 
   it('kos lebih daripada baki ditolak', async () => {
-    const { sesi } = await masuk('h@x.my')
+    const { sesi } = await besar.masuk('h@x.my')
     const modul = { ...PERMINTAAN, jenis: 'modul_latihan', tema: ['Kekeluargaan', 'Kebersihan dan Kesihatan', 'Sekolah Saya', 'Kawan Saya'].slice(0, 2), sp: ['2.1.1'], pilihan: { latihanSetema: 2, kulit: true } }
-    expect((await cipta(sesi, modul)).statusCode).toBe(201) // kos 2
-    expect((await cipta(sesi, modul)).statusCode).toBe(429)
-    expect((await cipta(sesi)).statusCode).toBe(201) // kos 1, baki 1
+    expect((await cipta(sesi, modul, besar.app)).statusCode).toBe(201) // kos 2
+    const habis = await cipta(sesi, modul, besar.app)
+    expect(habis.statusCode).toBe(402)
+    expect(habis.json()).toMatchObject({ kod: 'set_habis', elaunSeterusnya: null })
+    expect((await cipta(sesi, PERMINTAAN, besar.app)).statusCode).toBe(201) // kos 1, baki 1
+    expect((await baki(sesi, besar.app)).baki.jumlah).toBe(0)
   })
 
   it('kuota dipulangkan tepat sekali', async () => {
@@ -179,7 +246,7 @@ describe('mencipta dokumen dan kuota', () => {
     expect(await pulangKuota(pool, id)).toBe(false)
     await Promise.all([pulangKuota(pool, id), pulangKuota(pool, id)])
     const me = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
-    expect(me.kuota.guna).toBe(1)
+    expect(me.hadHarian.guna).toBe(1)
   })
 })
 
@@ -270,7 +337,8 @@ describe('dokumen', () => {
     expect(d.kandungan).toEqual(KANDUNGAN)
     expect(d.sp.map((x) => x.kod)).toEqual(['2.1.1'])
     const me = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi } })).json<Pengguna>()
-    expect(me.kuota.guna).toBe(1)
+    expect(me.hadHarian.guna).toBe(1)
+    expect(me.baki.jumlah).toBe(2)
     expect((await app.inject({ method: 'DELETE', url: `/v1/generations/${id}`, cookies: { sesi } })).statusCode).toBe(204)
     expect((await app.inject({ method: 'GET', url: `/v1/generations/${id}`, cookies: { sesi } })).statusCode).toBe(404)
   })
@@ -287,16 +355,46 @@ describe('dokumen', () => {
     const nota = await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/s2/regenerate`, cookies: { sesi }, payload: { nota: 'x'.repeat(501) } })
     expect(nota.statusCode).toBe(400)
     const k = await satu(pool, `SELECT muatan FROM kerja WHERE jenis='jana_blok'`)
-    expect(k!.muatan).toEqual({ blokId: 's1', nota: 'Lebih mudah' })
+    expect(k!.muatan).toEqual({ blokId: 's1', nota: 'Lebih mudah', dariLejar: true })
   })
 
-  it('jana semula blok ada had sendiri', async () => {
-    const { sesi, id } = await dokumenSiap()
+  it('jana semula blok akaun berbayar ada had harian sendiri dan tidak menyentuh kantung blok', async () => {
+    const sesi = await beriPek('berbayar@x.my')
+    const { id } = (await cipta(sesi)).json<{ id: string }>()
+    await siapkan(pool, id)
     for (let i = 0; i < 5; i++) {
       expect((await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/s${(i % 2) + 1}/regenerate`, cookies: { sesi }, payload: {} })).statusCode).toBe(202)
       await laksana(pool, `UPDATE kerja SET status='done' WHERE jenis='jana_blok'`)
     }
-    expect((await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/s1/regenerate`, cookies: { sesi }, payload: {} })).statusCode).toBe(429)
+    const r = await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/s1/regenerate`, cookies: { sesi }, payload: {} })
+    expect(r.statusCode).toBe(429)
+    expect(r.json().ralat).toContain('jana semula')
+    const me = await baki(sesi)
+    expect(me.baki.blok).toEqual({ percumaBaki: 10, berbayar: true })
+  })
+
+  it('akaun percuma jana semula blok guna kantung blok', async () => {
+    const { sesi, id } = await dokumenSiap('blokp@x.my')
+    for (let i = 0; i < 6; i++) {
+      const r = await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/s${(i % 2) + 1}/regenerate`, cookies: { sesi }, payload: {} })
+      expect(r.statusCode).toBe(202)
+      await laksana(pool, `UPDATE kerja SET status='done' WHERE jenis='jana_blok'`)
+    }
+    // Melebihi had harian blok tidak menghalang akaun percuma; kantung blok yang menentukan.
+    expect((await baki(sesi)).baki.blok.percumaBaki).toBe(4)
+    expect((await satu(pool, 'SELECT kiraan_blok FROM penggunaan'))!.kiraan_blok).toBe(0)
+    const k = await satu(pool, `SELECT id, muatan FROM kerja WHERE jenis='jana_blok' ORDER BY id DESC LIMIT 1`)
+    expect(k!.muatan).toMatchObject({ dariLejar: true })
+    expect(await pilih(pool, `SELECT jumlah FROM lejar WHERE kerja_id=? AND sebab='guna'`, [k!.id])).toEqual([{ jumlah: -1 }])
+  })
+
+  it('kantung blok percuma habis: 402 blok_habis', async () => {
+    const { sesi, id } = await dokumenSiap('blokh@x.my')
+    await laksana(pool, `UPDATE kantung SET baki=0 WHERE unit='blok'`)
+    const r = await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/s1/regenerate`, cookies: { sesi }, payload: {} })
+    expect(r.statusCode).toBe(402)
+    expect(r.json()).toMatchObject({ kod: 'blok_habis' })
+    expect(await pilih(pool, `SELECT id FROM kerja WHERE jenis='jana_blok'`)).toHaveLength(0)
   })
 
   it('eksport: beratur sekali, kemudian pautan apabila fail ada', async () => {

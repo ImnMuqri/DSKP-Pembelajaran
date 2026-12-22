@@ -11,7 +11,7 @@ describe('bacaKonfig', () => {
     expect(k.anthropic).toBeNull()
   })
   it('treats an empty value as not set', () => {
-    expect(bacaKonfig({ DAILY_LIMIT: '' }).hadHarian).toBe(10)
+    expect(bacaKonfig({ DAILY_LIMIT: '' }).hadHarian).toBe(15)
   })
   it('still demands a real secret in production, with no dev sign-in', () => {
     expect(() => bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow('SESSION_SECRET')

@@ -121,7 +121,7 @@ function Pustaka() {
           <Maskot pose="membentang" lebar={170} />
           <div style={{ flex: '0 1 380px' }}>
             <h2 style={{ fontSize: 28 }}>Pustaka cikgu masih kosong. Jom jana bahan pertama!</h2>
-            {saya.kuota.baki > 0 && <Link className="btn btn-utama" href="/jana/" style={{ marginTop: 22 }}><Ikon n="tambah" /> Jana bahan baharu</Link>}
+            {saya.baki.jumlah > 0 && <Link className="btn btn-utama" href="/jana/" style={{ marginTop: 22 }}><Ikon n="tambah" /> Jana bahan baharu</Link>}
           </div>
         </div>
       ) : (
@@ -129,7 +129,7 @@ function Pustaka() {
           <p className="sr" role="status">{d.jumlah} bahan dijumpai</p>
           <div className="grid grid-4" style={{ opacity: senarai.isPlaceholderData ? 0.6 : 1 }}>
             {t.halaman === 1 && (
-              <Link href="/jana/" className="kad-dok kad-baharu" aria-disabled={saya.kuota.baki <= 0}>
+              <Link href="/jana/" className="kad-dok kad-baharu" aria-disabled={saya.baki.jumlah <= 0}>
                 <Maskot pose="membentang" lebar={130} hiasan />
                 Jana bahan baharu
               </Link>

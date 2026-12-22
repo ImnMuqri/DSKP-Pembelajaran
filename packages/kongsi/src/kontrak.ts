@@ -1,5 +1,6 @@
 /** Bentuk data API yang dikongsi oleh pelayan dan web. */
 import type { Dokumen } from './blok.ts'
+import type { BakiSet, RingkasanPelan } from './pelan.ts'
 import type { Jenis, NoKemahiran, Peringkat } from './malar.ts'
 import type { Permintaan } from './permintaan.ts'
 
@@ -16,7 +17,12 @@ export interface Pengguna {
   tahun: number[]
   peranan: 'guru' | 'admin'
   sudahOnboarding: boolean
-  kuota: { had: number; guna: number; baki: number }
+  baki: BakiSet
+  /** Langganan semasa, atau null untuk akaun tanpa pelan. */
+  pelan: RingkasanPelan | null
+  kodRujukan: string
+  /** Had keselamatan harian: bilangan set yang dijana hari ini. */
+  hadHarian: { had: number; guna: number }
 }
 
 export type StatusDokumen = 'queued' | 'running' | 'done' | 'failed'
