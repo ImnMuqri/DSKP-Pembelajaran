@@ -283,4 +283,11 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
         ADD UNIQUE KEY uk_kunci_emel (kunci_emel)`,
     ],
   },
+  {
+    nama: '007-tidak-sebelum',
+    sql: [
+      // Kerja yang dicuba semula dengan penangguhan (lorong emel) tidak dituntut sebelum masa ini.
+      `ALTER TABLE kerja ADD COLUMN tidak_sebelum DATETIME(3) NULL AFTER dikunci_pada`,
+    ],
+  },
 ]

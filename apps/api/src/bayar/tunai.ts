@@ -62,11 +62,15 @@ export const kait = {
       })
     } else {
       const versi = (l.versi_harga as string | null) ?? VERSI_HARGA_PELANCARAN
+      // Bulan pas terkini ialah pembayaran prabayar terkini; bulan_dibayar ialah jumlah sejak sauh (lanjutan menokok).
+      const akhir = await satu(c, `SELECT produk FROM pembayaran WHERE langganan_id=? AND status='dibayar' AND jenis <> 'pembaharuan' ORDER BY dibayar_pada DESC, id DESC LIMIT 1`, [a.langgananId])
+      const produkAkhir = akhir ? json<Produk>(akhir.produk) : null
+      const bulanPas = produkAkhir?.jenis === 'pelan' && produkAkhir.cara === 'prabayar' ? produkAkhir.bulan : Number(l.bulan_dibayar)
       const prabayar = (bulan: 3 | 12) => hargaSen({ jenis: 'pelan', pelan: l.pelan, cara: 'prabayar', bulan }, versi)
       await barisEmel(c, {
         penggunaId: a.penggunaId, templat: 'pas_tamat', kunciUnik: `emel:pas_tamat:${a.langgananId}:${tamat}`,
         data: {
-          pelan, tarikh, bulan: Number(l.bulan_dibayar), sen3: prabayar(3), sen12: prabayar(12),
+          pelan, tarikh, bulan: bulanPas, sen3: prabayar(3), sen12: prabayar(12),
           jimat12Sen: hargaSen({ jenis: 'pelan', pelan: l.pelan, cara: 'prabayar', bulan: 1 }, versi) * 12 - prabayar(12),
         },
       })

@@ -81,7 +81,7 @@ export async function prosesSatu(ktx: KonteksPekerja, lorong: Lorong): Promise<b
     ktx.log.info({ kerja: k.id, jenis: k.jenis, ms: Date.now() - mula, model: ktx.penulis.model, prompt: ktx.versiPrompt }, 'kerja selesai')
   } catch (e) {
     const ralat = e instanceof Error ? e.message : String(e)
-    const hasil = await tandaGagal(ktx.pool, k, ralat, kesanGagal(ktx))
+    const hasil = await tandaGagal(ktx.pool, k, ralat, kesanGagal(ktx), (e as { kekal?: boolean })?.kekal === true)
     if (hasil === 'cuba_semula' && k.jenis === 'jana') {
       await laksana(ktx.pool, `UPDATE dokumen SET status='queued', peringkat=NULL, butiran_peringkat=NULL WHERE id=? AND status='running'`, [k.dokumen_id])
     }

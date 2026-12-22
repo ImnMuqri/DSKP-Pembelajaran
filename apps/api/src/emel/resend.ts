@@ -3,10 +3,10 @@ import type { Emel } from './templat.ts'
 
 export interface Penghantar {
   /** `idKunci` ialah kunci idempotensi (Resend: Idempotency-Key, sah 24 jam) supaya cubaan semula tidak menghantar dua kali. */
-  hantar(ke: string, e: Emel, idKunci?: string): Promise<void>
+  hantar(ke: string, e: Emel, idKunci?: string, templat?: string): Promise<void>
 }
 
-const ralat = (mesej: string, kod: string) => Object.assign(new Error(mesej), { code: kod })
+const ralat = (mesej: string, kod: string, kekal = false) => Object.assign(new Error(mesej), { code: kod, kekal })
 
 /**
  * Resend: POST https://api.resend.com/emails, `Authorization: Bearer`, badan JSON {from, to[], subject, html, text}.
@@ -26,16 +26,17 @@ export function penghantarResend(k: { kunci: string; dari: string }, f: typeof f
       } catch {
         throw ralat('Resend tidak dapat dihubungi.', 'resend_rangkaian')
       }
-      if (!r.ok) throw ralat(`Resend menolak e-mel (HTTP ${r.status}).`, `resend_${r.status}`)
+      if (!r.ok) // 4xx selain 429 ialah ralat tetap (permintaan atau kunci salah): tiada gunanya mencuba semula.
+      throw ralat(`Resend menolak e-mel (HTTP ${r.status}).`, `resend_${r.status}`, r.status >= 400 && r.status < 500 && r.status !== 429)
     },
   }
 }
 
-/** Pembangunan tanpa kunci Resend: e-mel ditulis ke log. Tidak digunakan dalam produksi (konfig mewajibkan kunci). */
+/** Tanpa kunci Resend: hanya id kerja, templat dan subjek dilog. Tidak pernah penerima atau badan e-mel (tiada pengecualian pembangunan). */
 export function penghantarLog(log: Log): Penghantar {
   return {
-    async hantar(ke, e) {
-      log.info({ ke, subjek: e.subjek, teks: e.teks }, 'e-mel (log, tiada kunci Resend)')
+    async hantar(_ke, e, idKunci, templat) {
+      log.info({ kunci: idKunci, templat, subjek: e.subjek }, 'e-mel tidak dihantar (tiada kunci Resend)')
     },
   }
 }

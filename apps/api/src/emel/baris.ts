@@ -27,5 +27,5 @@ export async function hantarEmel(ktx: KonteksPekerja, k: Kerja): Promise<void> {
     return
   }
   const e = binaEmel(m.templat, m.data, { urlWeb: ktx.konfig.urlWeb, urlApi: ktx.konfig.urlApi, nama: ktx.konfig.perniagaan.nama, ssm: ktx.konfig.perniagaan.ssm })
-  await ktx.penghantar.hantar(String(u.emel), e, `emel-kerja-${k.id}`)
+  await ktx.penghantar.hantar(String(u.emel), e, `emel-kerja-${k.id}`, m.templat)
 }

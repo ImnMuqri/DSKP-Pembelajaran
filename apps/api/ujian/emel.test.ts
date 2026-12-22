@@ -111,18 +111,62 @@ describe('barisan e-mel', () => {
     expect((await kerjaEmel())[0]!.status).toBe('done')
   })
 
-  it('penghantaran gagal dicuba semula, ralat tidak memuatkan e-mel, dan gagal selepas cubaan habis', async () => {
+  const gagalDengan = (status: number): Penghantar => ({
+    async hantar() {
+      throw Object.assign(new Error(`Resend menolak e-mel (HTTP ${status}).`), { code: `resend_${status}`, kekal: status >= 400 && status < 500 && status !== 429 })
+    },
+  })
+  const bolehLagi = () => laksana(pool, `UPDATE kerja SET tidak_sebelum = NOW(3) - INTERVAL 1 SECOND WHERE lorong='emel' AND status='queued'`)
+
+  it('429 atau 5xx dicuba semula kemudian (1, 10, 60 minit), bukan serta-merta; 4 cubaan, ralat tanpa e-mel', async () => {
     const { sesi } = await masuk('gagal@contoh.my')
     await bayar(sesi, PEK)
     const amaran: object[] = []
     const log: Log = { info() {}, error() {}, warn: (o) => { amaran.push(o) } }
-    const h: Penghantar = { async hantar() { throw Object.assign(new Error('Resend menolak e-mel (HTTP 500).'), { code: 'resend_500' }) } }
-    for (let i = 0; i < 3; i++) await prosesSatu(ktx(h, log), 'emel')
-    const k = (await kerjaEmel())[0]!
+    const h = gagalDengan(503)
+    expect(await prosesSatu(ktx(h, log), 'emel')).toBe(true)
+    // Tidak dituntut semula serta-merta.
+    expect(await prosesSatu(ktx(h, log), 'emel')).toBe(false)
+    let k = (await kerjaEmel())[0]!
+    expect(k.status).toBe('queued')
+    const saat = async () => Number((await satu(pool, 'SELECT TIMESTAMPDIFF(SECOND, NOW(3), tidak_sebelum) s FROM kerja WHERE id=?', [k.id]))!.s)
+    expect(await saat()).toBeGreaterThan(50)
+    expect(await saat()).toBeLessThanOrEqual(60)
+    await bolehLagi()
+    await prosesSatu(ktx(h, log), 'emel')
+    expect(await saat()).toBeGreaterThan(9 * 60)
+    await bolehLagi()
+    await prosesSatu(ktx(h, log), 'emel')
+    expect(await saat()).toBeGreaterThan(59 * 60)
+    await bolehLagi()
+    await prosesSatu(ktx(h, log), 'emel')
+    k = (await kerjaEmel())[0]!
     expect(k.status).toBe('failed')
-    expect(k.cubaan).toBe(3)
+    expect(k.cubaan).toBe(4)
     expect(JSON.stringify(amaran)).not.toContain('gagal@contoh.my')
     expect(String(k.ralat)).not.toContain('@')
+  })
+
+  it('422 gagal serta-merta tanpa cuba semula', async () => {
+    const { sesi } = await masuk('tetap@contoh.my')
+    await bayar(sesi, PEK)
+    await prosesSatu(ktx(gagalDengan(422)), 'emel')
+    const k = (await kerjaEmel())[0]!
+    expect(k.status).toBe('failed')
+    expect(k.cubaan).toBe(1)
+  })
+
+  it('pas_tamat menunjukkan bulan pas terkini: 1 bulan kemudian lanjutan 3 bulan memaparkan 3', async () => {
+    const { sesi } = await masuk('bulan@contoh.my')
+    const p = await idPengguna('bulan@contoh.my')
+    await bayar(sesi, { jenis: 'pelan', pelan: 'cikgu_plus', cara: 'prabayar', bulan: 1 })
+    await bayar(sesi, { jenis: 'pelan', pelan: 'cikgu_plus', cara: 'prabayar', bulan: 3 })
+    const l = await satu(pool, 'SELECT id, tamat_pada FROM langganan WHERE pengguna_id=?', [p])
+    await transaksi(pool, (c) => kait.peringatan(c, { langgananId: Number(l!.id), penggunaId: p, jenis: 'prabayar', tamatPada: new Date(l!.tamat_pada) }))
+    const k = (await kerjaEmel()).find((x) => x.kunci_unik.startsWith('emel:pas_tamat'))!
+    const m = typeof k.muatan === 'string' ? JSON.parse(k.muatan) : k.muatan
+    expect(m.data.bulan).toBe(3)
+    expect(binaEmel('pas_tamat', m.data, { urlWeb: '', urlApi: '', nama: 'B', ssm: '' }).teks).toContain('prabayar 3 bulan')
   })
 })
 
@@ -131,9 +175,12 @@ describe('penghantar', () => {
     expect(bacaKonfig({ NODE_ENV: 'test' } as NodeJS.ProcessEnv).resend).toBeNull()
     const baris: { o: Record<string, unknown>; m?: string }[] = []
     const h = penghantarLog({ info: (o, m) => baris.push({ o: o as Record<string, unknown>, m }), warn() {}, error() {} })
-    await h.hantar('cikgu@contoh.my', { subjek: 'Subjek', html: '<p>x</p>', teks: 'badan teks' })
+    await h.hantar('cikgu@contoh.my', { subjek: 'Subjek', html: '<p>x</p>', teks: 'badan teks' }, 'emel-kerja-9', 'resit')
     expect(baris).toHaveLength(1)
-    expect(baris[0]!.o).toMatchObject({ ke: 'cikgu@contoh.my', subjek: 'Subjek', teks: 'badan teks' })
+    expect(baris[0]!.o).toMatchObject({ kunci: 'emel-kerja-9', templat: 'resit', subjek: 'Subjek' })
+    const mentah = JSON.stringify(baris)
+    expect(mentah).not.toContain('cikgu@contoh.my')
+    expect(mentah).not.toContain('badan teks')
   })
 
   it('Resend: POST /emails dengan bearer, medan from/to/subject/html/text dan Idempotency-Key', async () => {

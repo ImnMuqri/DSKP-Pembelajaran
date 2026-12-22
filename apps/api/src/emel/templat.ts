@@ -88,7 +88,7 @@ export function binaEmel(t: Templat, d: DataEmel, ruang: RuangEmel = RUANG_LALAI
       const seterusnya = n(d, 'seterusnyaSen')
       return bina({
         subjek: `Resit anda: ${s(d, 'tajuk')}, ${jumlah}`,
-        pratonton: 'Terima kasih, cikgu. Resit dilampirkan.',
+        pratonton: 'Terima kasih, cikgu. Ini resit anda.',
         tajuk: 'Terima kasih, cikgu!',
         perenggan: [para('Ini resit untuk bayaran anda. Cikgu boleh membuka atau mencetaknya dengan butang di bawah.')],
         baris: [
