@@ -66,6 +66,25 @@ export function kodKuota(e: unknown): KodKuota | null {
 
 export const NAMA_PELAN = (id: IdPelan) => PELAN[id].nama
 
+/** POST /v1/pembayaran/sebut-harga: harga yang akan dicaj (dengan promo), tarikh mula, notis rantaian dan caj seterusnya (auto). */
+export interface SebutHarga {
+  amaunSen: number
+  mulaPada: string
+  nota: string | null
+  seterusnyaSen: number | null
+  seterusnyaPada: string | null
+}
+
+/** Ayat caj bulanan pada halaman bayar, daripada sebut harga sebenar (bukan tarikh hari ini). */
+export function teksCajBulanan(s: SebutHarga, kini: number = Date.now()): string {
+  const hb = new Date(new Date(s.seterusnyaPada ?? s.mulaPada).getTime() + 8 * 3_600_000).getUTCDate()
+  const kemudian = `kemudian ${rm(s.seterusnyaSen ?? s.amaunSen)} pada ${hb}hb setiap bulan.`
+  // Bermula kemudian: pas semasa atau tempoh yang sudah dibayar belum tamat. Bayaran tetap diambil hari ini.
+  if (new Date(s.mulaPada).getTime() > kini + 60_000) return `Dibayar hari ini. Bulan pertama bermula ${tarikhBM(s.mulaPada)}, ${kemudian}`
+  if (s.seterusnyaSen !== null && s.amaunSen !== s.seterusnyaSen) return `${rm(s.amaunSen)} hari ini untuk bulan pertama, ${kemudian}`
+  return `Hari ini, ${kemudian}`
+}
+
 export interface KatalogPelan {
   versiHarga: string
   pengasasBaki: number

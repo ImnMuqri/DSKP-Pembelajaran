@@ -2,11 +2,11 @@
 import { useMutation } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { PELAN, type Bulan, type Produk } from '@bahan/kongsi'
-import { api, mesejRalat } from '../../lib/api.ts'
-import { produkDariQuery, rm, type KatalogPelan } from '../../lib/bayar.ts'
-import { usePelanKatalog } from '../../lib/kueri.ts'
+import { RalatApi, api, mesejRalat } from '../../lib/api.ts'
+import { produkDariQuery, rm, teksCajBulanan, type KatalogPelan } from '../../lib/bayar.ts'
+import { usePelanKatalog, useSebutHarga } from '../../lib/kueri.ts'
 import { Ikon } from '../../komponen/Ikon.tsx'
 import { RalatAiman, Tip } from '../../komponen/Maskot.tsx'
 import { Rangka, RangkaTulang } from '../../komponen/Rangka.tsx'
@@ -19,8 +19,18 @@ function hargaDariKatalog(k: KatalogPelan, p: Produk): number {
   return p.cara === 'auto' ? h.autoSen : h.prabayarSen[p.bulan]
 }
 
-/** Hari dalam bulan (waktu Malaysia) untuk "pada 22hb setiap bulan". */
+/** Hari dalam bulan (waktu Malaysia) untuk "pada 22hb setiap bulan", tanpa sesi (tiada sebut harga). */
 const hariBulan = () => new Date(Date.now() + 8 * 3_600_000).getUTCDate()
+
+/** Nilai yang dikemas kini selepas pengguna berhenti menaip. */
+function useTangguh<T>(nilai: T, ms: number): T {
+  const [t, setT] = useState(nilai)
+  useEffect(() => {
+    const id = setTimeout(() => setT(nilai), ms)
+    return () => clearTimeout(id)
+  }, [nilai, ms])
+  return t
+}
 
 function Bayar() {
   const q = useSearchParams()
@@ -29,13 +39,22 @@ function Bayar() {
   const [cara, setCara] = useState<'auto' | 'prabayar'>(awal?.jenis === 'pelan' ? awal.cara : 'auto')
   const [bulan, setBulan] = useState<Bulan>(awal?.jenis === 'pelan' && awal.cara === 'prabayar' ? awal.bulan : 1)
   const [promo, setPromo] = useState('')
+  const kodTangguh = useTangguh(promo.trim(), 400)
+
+  const produk: Produk | null = !awal ? null : awal.jenis === 'pek' ? awal : cara === 'auto' ? { jenis: 'pelan', pelan: awal.pelan, cara: 'auto' } : { jenis: 'pelan', pelan: awal.pelan, cara: 'prabayar', bulan }
+  const auto = produk?.jenis === 'pelan' && produk.cara === 'auto'
+  // Kod promo hanya untuk auto. Yang disebut harga ialah yang dihantar, supaya jumlah yang dipaparkan ialah yang dicaj.
+  const kodPromo = auto && kodTangguh ? kodTangguh : undefined
+  const sebut = useSebutHarga(produk, kodPromo)
+  const tanpaSesi = sebut.error instanceof RalatApi && sebut.error.status === 401
+  const ralatSebut = sebut.error && !tanpaSesi ? sebut.error : null
 
   const hantar = useMutation({
-    mutationFn: (produk: Produk) => api<{ id: number; urlBayar: string }>('/v1/pembayaran', { badan: { produk, ...(promo.trim() && produk.jenis === 'pelan' && produk.cara === 'auto' ? { kodPromo: promo.trim() } : {}) } }),
+    mutationFn: (p: Produk) => api<{ id: number; urlBayar: string }>('/v1/pembayaran', { badan: { produk: p, ...(kodPromo ? { kodPromo } : {}) } }),
     onSuccess: ({ urlBayar }) => window.location.assign(urlBayar),
   })
 
-  if (!awal) {
+  if (!awal || !produk) {
     return (
       <div className="isi isi-sempit">
         <RalatAiman mesej="Pilihan ini tidak dijumpai." />
@@ -45,11 +64,12 @@ function Bayar() {
   }
   if (k.error) return <div className="isi isi-sempit"><RalatAiman mesej={mesejRalat(k.error)} cubaLagi={() => k.refetch()} /></div>
 
-  const produk: Produk = awal.jenis === 'pek' ? awal : cara === 'auto' ? { jenis: 'pelan', pelan: awal.pelan, cara: 'auto' } : { jenis: 'pelan', pelan: awal.pelan, cara: 'prabayar', bulan }
-  const sen = k.data ? hargaDariKatalog(k.data, produk) : null
+  const katalogSen = k.data ? hargaDariKatalog(k.data, produk) : null
+  // Harga sebenar daripada sebut harga (promo, harga pengasas); tanpa sesi, harga katalog.
+  const sen = sebut.data ? sebut.data.amaunSen : tanpaSesi || ralatSebut ? katalogSen : null
+  const menaip = auto && promo.trim() !== kodTangguh
   const pelan = awal.jenis === 'pelan' ? k.data?.pelan[awal.pelan] : null
   const pengasas = !!k.data && k.data.pengasasBaki > 0
-  const auto = produk.jenis === 'pelan' && produk.cara === 'auto'
 
   return (
     <div className="isi isi-sempit">
@@ -104,13 +124,15 @@ function Bayar() {
               <strong>Jumlah hari ini</strong>
               <span className="harga-nilai">{sen === null ? '…' : rm(sen)}</span>
             </div>
-            {auto && sen !== null && (
-              <p style={{ marginTop: 8 }}>{promo.trim() ? 'Harga kod promo dikira di halaman bayar. ' : ''}Hari ini, kemudian {rm(sen)} pada {hariBulan()}hb setiap bulan.</p>
-            )}
+            {auto && sebut.data && <p style={{ marginTop: 8 }}>{teksCajBulanan(sebut.data)}</p>}
+            {auto && tanpaSesi && katalogSen !== null && <p style={{ marginTop: 8 }}>Hari ini, kemudian {rm(katalogSen)} pada {hariBulan()}hb setiap bulan.</p>}
+            {/* Notis rantaian sebelum bayar, cth. "Auto-baharu akan dihentikan. Pas bermula 5 Januari 2027." */}
+            {!auto && sebut.data?.nota && <p className="notis" style={{ marginTop: 8 }}>{sebut.data.nota}</p>}
             <p className="kecil redup" style={{ marginTop: 8 }}>Cara bayar: {auto ? 'Kad debit atau kredit' : 'FPX, kad, DuitNow QR atau e-dompet'}</p>
           </div>
+          {ralatSebut && <div style={{ marginTop: 14 }}><Tip ralat>{mesejRalat(ralatSebut)}</Tip></div>}
           {hantar.error && <div style={{ marginTop: 14 }}><Tip ralat>{mesejRalat(hantar.error)}</Tip></div>}
-          <button className="btn btn-utama btn-penuh" style={{ marginTop: 14 }} disabled={sen === null || hantar.isPending || hantar.isSuccess} onClick={() => hantar.mutate(produk)}>
+          <button className="btn btn-utama btn-penuh" style={{ marginTop: 14 }} disabled={sen === null || menaip || !!ralatSebut || hantar.isPending || hantar.isSuccess} onClick={() => hantar.mutate(produk)}>
             {hantar.isPending || hantar.isSuccess ? 'Membawa ke pembayaran…' : <>Teruskan ke pembayaran <Ikon n="kanan" /></>}
           </button>
           <p className="kecil redup" style={{ display: 'flex', gap: 10, marginTop: 14 }}><span aria-hidden="true"><Ikon n="kunci" saiz={16} /></span>Anda akan dibawa ke halaman pembayaran selamat CHIP, kemudian kembali ke sini.</p>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BakiSet, Pengguna, RingkasanPelan } from '@bahan/kongsi'
-import { bolehJana, keQueryProduk, produkDariQuery, rm, tarikhBM, teksMeter } from '../src/lib/bayar.ts'
+import { bolehJana, keQueryProduk, produkDariQuery, rm, tarikhBM, teksCajBulanan, teksMeter } from '../src/lib/bayar.ts'
 
 const baki = (o: Partial<BakiSet> = {}): BakiSet => ({
   jumlah: 0, bulanan: null, dibawa: 0, kekal: 0, percuma: 0, rujukan: 0, luputPada: null, elaunSeterusnya: null, blok: { percumaBaki: 10, berbayar: false }, ...o,
@@ -97,5 +97,25 @@ describe('tarikhBM', () => {
   it('tarikh Malaysia, bukan UTC', () => {
     expect(tarikhBM('2027-01-21T17:00:00.000Z')).toBe('22 Jan 2027')
     expect(tarikhBM('2026-12-22T00:00:00.000Z', true)).toBe('22 Dis')
+  })
+})
+
+describe('teksCajBulanan', () => {
+  // 22 Dis 2026 10:00 waktu Malaysia.
+  const kini = Date.parse('2026-12-22T02:00:00.000Z')
+  const sebut = (o: Partial<{ amaunSen: number; mulaPada: string; seterusnyaSen: number; seterusnyaPada: string }> = {}) => ({
+    amaunSen: 1490, mulaPada: new Date(kini).toISOString(), nota: null, seterusnyaSen: 1490, seterusnyaPada: '2027-01-22T02:00:00.000Z', ...o,
+  })
+  it('bermula hari ini: hari bulan caj seterusnya (waktu Malaysia)', () => {
+    expect(teksCajBulanan(sebut(), kini)).toBe('Hari ini, kemudian RM14.90 pada 22hb setiap bulan.')
+    // 21 Jan 20:00Z ialah 22 Jan di Malaysia.
+    expect(teksCajBulanan(sebut({ seterusnyaPada: '2027-01-21T20:00:00.000Z' }), kini)).toContain('pada 22hb')
+  })
+  it('harga promo bulan pertama, kemudian harga biasa', () => {
+    expect(teksCajBulanan(sebut({ amaunSen: 100 }), kini)).toBe('RM1.00 hari ini untuk bulan pertama, kemudian RM14.90 pada 22hb setiap bulan.')
+  })
+  it('bermula kemudian (selepas pas atau tempoh semasa): tarikh mula sebenar dan caj seterusnya', () => {
+    const t = sebut({ mulaPada: '2027-01-04T16:00:00.000Z', seterusnyaPada: '2027-02-04T16:00:00.000Z' })
+    expect(teksCajBulanan(t, kini)).toBe('Dibayar hari ini. Bulan pertama bermula 5 Jan 2027, kemudian RM14.90 pada 5hb setiap bulan.')
   })
 })

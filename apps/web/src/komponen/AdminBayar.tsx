@@ -1,7 +1,7 @@
 'use client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState, type FormEvent } from 'react'
-import { PELAN, labelProduk, type IdPelan } from '@bahan/kongsi'
+import { PELAN, hargaSen, labelProduk, type IdPelan } from '@bahan/kongsi'
 import { api, mesejRalat } from '../lib/api.ts'
 import { rm, tarikhBM, type ItemBayarAdmin } from '../lib/bayar.ts'
 import { Dialog } from './Dialog.tsx'
@@ -24,7 +24,7 @@ function Pulang({ b, tutup }: { b: ItemBayarAdmin; tutup: () => void }) {
       {h ? (
         <div role="status" style={{ display: 'grid', gap: 10 }}>
           <p className="notis"><Ikon n="tik" saiz={18} />Pemulangan dicatat.</p>
-          <p>{h.kantungDisifar} kantung disifarkan ({h.setDisifar} set ditarik balik). Tempoh yang dibayar ditamatkan dan status pengasas dibuang. Set yang sudah digunakan tidak ditarik balik.</p>
+          <p>{h.kantungDisifar} kantung disifarkan ({h.setDisifar} set ditarik balik). Masa yang dibayar oleh bayaran ini dibuang, auto-baharu dibatalkan dan status pengasas dibuang. Tempoh lain yang dibayar berasingan kekal. Set yang sudah digunakan tidak ditarik balik.</p>
           <div className="dialog-tindakan"><button className="btn btn-utama btn-kecil" onClick={tutup}>Tutup</button></div>
         </div>
       ) : (
@@ -86,13 +86,14 @@ function KodPromo() {
       badan: {
         kod: kod.trim(), pelan, hargaSen: sen,
         // Hari terakhir hingga tengah malam waktu Malaysia.
-        tamatPada: tamat ? new Date(`${tamat}T23:59:59+08:00`).toISOString() : null,
-        hadGuna: had ? Number(had) : null,
+        tamatPada: new Date(`${tamat}T23:59:59+08:00`).toISOString(),
+        hadGuna: Number(had),
       },
     }),
     onSuccess: () => { setKod(''); setHarga(''); setTamat(''); setHad('') },
   })
-  const sah = /^[A-Za-z0-9_-]+$/.test(kod.trim()) && Number.isInteger(sen) && sen > 0 && (!had || (Number.isInteger(Number(had)) && Number(had) > 0))
+  const sah = /^[A-Za-z0-9_-]+$/.test(kod.trim()) && Number.isInteger(sen) && sen > 0 && sen <= hargaSen({ jenis: 'pelan', pelan, cara: 'auto' })
+    && tamat !== '' && Number.isInteger(Number(had)) && Number(had) > 0
   return (
     <section className="kad" aria-labelledby="promo">
       <h2 id="promo">Kod promo</h2>
@@ -102,12 +103,12 @@ function KodPromo() {
         <div className="medan">
           <label htmlFor="p-pelan">Pelan</label>
           <select id="p-pelan" className="input" value={pelan} onChange={(e) => setPelan(e.target.value as IdPelan)}>
-            {(Object.keys(PELAN) as IdPelan[]).map((id) => <option key={id} value={id}>{PELAN[id].nama}</option>)}
+            {(Object.keys(PELAN) as IdPelan[]).filter((id) => PELAN[id].tersedia).map((id) => <option key={id} value={id}>{PELAN[id].nama}</option>)}
           </select>
         </div>
-        <div className="medan"><label htmlFor="p-harga">Harga bulan pertama (RM)</label><input id="p-harga" className="input" inputMode="decimal" required placeholder="1.00" value={harga} onChange={(e) => setHarga(e.target.value)} /></div>
-        <div className="medan"><label htmlFor="p-tamat">Tarikh tamat (pilihan)</label><input id="p-tamat" className="input" type="date" value={tamat} onChange={(e) => setTamat(e.target.value)} /></div>
-        <div className="medan"><label htmlFor="p-had">Had guna (pilihan)</label><input id="p-had" className="input" inputMode="numeric" value={had} onChange={(e) => setHad(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="p-harga">Harga bulan pertama (RM, hingga {rm(hargaSen({ jenis: 'pelan', pelan, cara: 'auto' }))})</label><input id="p-harga" className="input" inputMode="decimal" required placeholder="1.00" value={harga} onChange={(e) => setHarga(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="p-tamat">Tarikh tamat</label><input id="p-tamat" className="input" type="date" required value={tamat} onChange={(e) => setTamat(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="p-had">Had guna</label><input id="p-had" className="input" inputMode="numeric" required value={had} onChange={(e) => setHad(e.target.value)} /></div>
         <div role="status">
           {cipta.error && <Tip ralat>{mesejRalat(cipta.error)}</Tip>}
           {cipta.isSuccess && <p className="notis"><Ikon n="tik" saiz={18} />Kod {cipta.data.kod} dicipta.</p>}
@@ -115,6 +116,26 @@ function KodPromo() {
         <div><button className="btn btn-utama btn-kecil" type="submit" disabled={!sah || cipta.isPending}>Cipta kod</button></div>
       </form>
     </section>
+  )
+}
+
+/** Panggilan balik CHIP tidak tiba: API menyemak semula belian dengan CHIP dan menunaikannya jika sudah dibayar. */
+function SemakChip({ id }: { id: number }) {
+  const qc = useQueryClient()
+  const semak = useMutation({
+    mutationFn: () => api<{ id: number; status: string }>(`/v1/admin/pembayaran/${id}/semak`, { badan: {} }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'bayar'] }),
+  })
+  return (
+    <div>
+      <button className="btn btn-garis btn-kecil" style={{ boxShadow: 'none', fontSize: 14, padding: '6px 14px' }} disabled={semak.isPending} onClick={() => semak.mutate()}>
+        {semak.isPending ? 'Menyemak…' : 'Semak CHIP'}
+      </button>
+      <div role="status" className="kecil redup">
+        {semak.data?.status === 'menunggu' && 'Belum dibayar di CHIP.'}
+        {semak.error && mesejRalat(semak.error)}
+      </div>
+    </div>
   )
 }
 
@@ -146,7 +167,7 @@ function Senarai() {
                   <td>{labelProduk(b.produk)}{b.kodPromo && <div className="kecil redup">Promo {b.kodPromo}</div>}{b.nota && <div className="kecil redup">{b.nota}</div>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{rm(b.amaunSen)}</td>
                   <td><span className={`lencana-status${b.status === 'gagal' ? ' gagal' : ''}`}>{b.status}</span>{b.resit && <div className="kecil redup">{b.resit}</div>}</td>
-                  <td>{b.status === 'dibayar' && <button className="btn btn-bahaya btn-kecil" style={{ boxShadow: 'none', fontSize: 14, padding: '6px 14px' }} onClick={() => setPulang(b)}>Catat pemulangan</button>}</td>
+                  <td>{b.status === 'menunggu' && <SemakChip id={b.id} />}{b.status === 'dibayar' && <button className="btn btn-bahaya btn-kecil" style={{ boxShadow: 'none', fontSize: 14, padding: '6px 14px' }} onClick={() => setPulang(b)}>Catat pemulangan</button>}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,8 +1,8 @@
 'use client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { SUBJEK, type DokumenPenuh, type Jenis, type Pengguna, type PokokKurikulum, type SenaraiDokumen } from '@bahan/kongsi'
+import { SUBJEK, type DokumenPenuh, type Jenis, type Pengguna, type PokokKurikulum, type Produk, type SenaraiDokumen } from '@bahan/kongsi'
 import { RalatApi, api } from './api.ts'
-import type { ItemBayar, KatalogPelan, Rujukan } from './bayar.ts'
+import type { ItemBayar, KatalogPelan, Rujukan, SebutHarga } from './bayar.ts'
 
 export const useSaya = (o: { tanpaAlih?: boolean } = {}) =>
   useQuery({
@@ -52,6 +52,19 @@ export const useSenarai = (t: TapisPustaka) =>
 /** Katalog pelan: awam, jadi tiada lencongan log masuk. Harga mengikut versi harga pengguna. */
 export const usePelanKatalog = () =>
   useQuery({ queryKey: ['pelan'], queryFn: () => api<KatalogPelan>('/v1/pelan', { tanpaAlih: true }), staleTime: 60_000 })
+
+/**
+ * Sebut harga sebelum bayar (harga promo, tarikh mula, notis rantaian). Tanpa sesi: 401 tanpa alih ke log masuk, dan halaman
+ * memakai harga katalog. Ralat 4xx (cth. kod promo tidak sah) tidak dicuba semula.
+ */
+export const useSebutHarga = (produk: Produk | null, kodPromo: string | undefined) =>
+  useQuery({
+    queryKey: ['sebut-harga', produk, kodPromo ?? null],
+    queryFn: () => api<SebutHarga>('/v1/pembayaran/sebut-harga', { badan: { produk, ...(kodPromo ? { kodPromo } : {}) }, tanpaAlih: true }),
+    enabled: produk !== null,
+    retry: (n, e) => !(e instanceof RalatApi) && n < 2,
+    staleTime: 30_000,
+  })
 
 export const useRujukan = () => useQuery({ queryKey: ['rujukan'], queryFn: () => api<Rujukan>('/v1/rujukan') })
 

@@ -75,7 +75,7 @@ function IsiHarga({ masuk }: { masuk: boolean }) {
                 <li><Tik />Baki tak guna dibawa ke bulan depan</li>
               </ul>
               {pengasas && (
-                <p className="harga-pengasas"><strong>Pelanggan pengasas kekalkan harga ini selamanya.</strong> {ambil.toLocaleString('en-US')} daripada {HAD_PENGASAS.toLocaleString('en-US')} tempat sudah diambil.</p>
+                <p className="harga-pengasas"><strong>Pelanggan pengasas kekalkan harga ini selagi pelan diteruskan tanpa putus.</strong> {ambil.toLocaleString('en-US')} daripada {HAD_PENGASAS.toLocaleString('en-US')} tempat sudah diambil.</p>
               )}
               {cara === 'auto' ? (
                 <Link className="btn btn-utama" href="/bayar/?produk=cikgu_plus&cara=auto">Pilih {plus.nama} <Ikon n="kanan" /></Link>
