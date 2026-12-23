@@ -3,13 +3,20 @@ import mysql, { type Pool, type PoolConnection, type ResultSetHeader, type RowDa
 export type Sambungan = Pool | PoolConnection
 export type Baris = RowDataPacket & Record<string, any>
 
-/** Pangkalan tempatan (Docker) tanpa TLS memerlukan kunci awam pelayan; hanya dibenarkan untuk alamat loopback. */
-export const loopback = (url: string) => ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname)
+/**
+ * MySQL 8 tanpa TLS memerlukan kunci awam pelayan (caching_sha2_password). Mengambilnya hanya selamat apabila
+ * laluan tidak boleh dipintas: alamat loopback (Docker tempatan) dan rangkaian persendirian Railway
+ * (*.railway.internal, disulitkan WireGuard antara perkhidmatan). Hos lain mesti guna TLS.
+ */
+export function bolehAmbilKunciAwam(url: string) {
+  const hos = new URL(url).hostname
+  return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(hos) || hos.endsWith('.railway.internal')
+}
 
 export function bukaPangkalan(url: string): Pool {
   return mysql.createPool({
     uri: url,
-    allowPublicKeyRetrieval: loopback(url),
+    allowPublicKeyRetrieval: bolehAmbilKunciAwam(url),
     connectionLimit: 10,
     // Tarikh disimpan dan dibaca dalam UTC; JSON dipulangkan sebagai objek.
     timezone: 'Z',
