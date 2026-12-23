@@ -1,5 +1,5 @@
 { "name": "@bahan/web", "version": "0.1.0", "private": true, "type": "module",
-  "scripts": { "dev": "next dev -p 3000", "build": "next build", "typecheck": "tsc -p .", "test": "vitest run", "e2e": "node e2e/aliran.mjs", "e2e:admin": "node e2e/admin.mjs" },
+  "scripts": { "dev": "next dev -p 3000", "build": "next build", "typecheck": "tsc -p .", "test": "vitest run", "e2e": "node e2e/aliran.mjs", "e2e:admin": "node e2e/admin.mjs", "e2e:bayar": "node e2e/bayar.mjs" },
   "dependencies": {
     "@bahan/kongsi": "*", "@bahan/blok": "*",
     "@fontsource/andika": "^5.3.1", "@fontsource/fredoka": "^5.3.1", "@fontsource/nunito": "^5.3.1",

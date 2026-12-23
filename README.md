@@ -1,6 +1,6 @@
 # DSKP Pembelajaran
 
-A free web tool that helps Malaysian primary school teachers generate teaching materials aligned with the DSKP: worksheets, teaching materials, practice modules and assessment questions, each with a pupil copy and a teacher copy.
+A web tool that helps Malaysian primary school teachers generate teaching materials aligned with the DSKP: worksheets, teaching materials, practice modules and assessment questions, each with a pupil copy and a teacher copy. Every new teacher gets 3 free sets; more come from the Cikgu Plus plan (monthly or prepaid) or a credit pack.
 
 The first release covers Bahasa Melayu SK, Tahun 1 to 3, based on DSKP KSSR (Semakan 2017).
 
@@ -27,7 +27,24 @@ Kemudian, dalam tiga terminal: `npm run dev:api`, `npm run dev:pekerja`, `npm ru
 
 Tanpa `ANTHROPIC_API_KEY`, pekerja menggunakan kandungan contoh. Untuk menjadikan pengguna admin: `npm run jadi-admin -w apps/api -- <emel>`.
 
+## Bayaran dan e-mel
+
+Pelan berbayar (Cikgu Plus bulanan atau prabayar) dan pek kredit dibayar melalui [CHIP](https://www.chip-in.asia). E-mel transaksi (resit, peringatan) dihantar melalui [Resend](https://resend.com). Pemboleh ubah persekitaran dalam `apps/api/.env` (lihat `.env.example`):
+
+| Pemboleh ubah | Fungsi |
+|---|---|
+| `CHIP_BRAND_ID`, `CHIP_SECRET_KEY` | Akaun CHIP untuk mencipta bayaran dan mengecaj kad tersimpan |
+| `CHIP_PUBLIC_KEY` | Kunci awam syarikat (PEM) untuk mengesahkan tandatangan panggilan balik CHIP |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Akaun Resend dan alamat penghantar (domain mesti disahkan di Resend) |
+| `BUSINESS_NAME`, `BUSINESS_SSM` | Butiran perniagaan pada resit |
+| `EMAIL_CONCURRENCY` | Bilangan e-mel serentak oleh pekerja (lalai 2) |
+| `DAILY_LIMIT` | Had keselamatan harian (lalai 15 mata sehari, semua pelan) |
+
+Persediaan CHIP: cipta akaun di CHIP, salin Brand ID dan Secret Key, dan daftarkan `<API_URL>/v1/chip/callback` sebagai URL panggilan balik. Persediaan Resend: cipta akaun, sahkan domain penghantar, dan cipta kunci API.
+
+Tanpa kunci CHIP, di luar produksi, pintu bayar palsu digunakan: butang "Bayar" pada halaman pembayaran palsu menandakan bayaran berjaya, jadi seluruh aliran berjalan secara tempatan. Tanpa `RESEND_API_KEY`, e-mel hanya ditulis ke log. Dalam produksi, kunci CHIP wajib.
+
 ## Ujian
 
 - `npm run typecheck` dan `npm test`
-- Dengan ketiga-tiga proses berjalan: `npm run e2e -w apps/web` dan `npm run e2e:admin -w apps/web`
+- Dengan ketiga-tiga proses berjalan: `npm run e2e -w apps/web` `npm run e2e:admin -w apps/web` dan `npm run e2e:bayar -w apps/web` (aliran berbayar melalui pintu bayar palsu)

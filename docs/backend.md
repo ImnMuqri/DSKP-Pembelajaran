@@ -33,7 +33,7 @@ Worker (Railway, same codebase) ───┘
 | Templat & Render | One layout per jenis. Turns blocks into HTML, PDF and DOCX. Adds the reference footer |
 | Pustaka (library) | Saved documents: list, open, edit, duplicate, rename, delete, re-export |
 | Pengguna (users) | Google sign-in, sessions, profile, roles |
-| Kuota (quota) | Daily generation limit per user |
+| Kuota (quota) | Sets in the ledger, plus a daily safety cap per user |
 | Admin | Curriculum import, feedback review, usage statistics |
 
 ## 3. Data model
@@ -95,10 +95,10 @@ All endpoints sit under a versioned prefix and require a session unless stated.
 | Admin | GET admin/usage, GET admin/feedback | Statistics and reported problems |
 
 **What creating a document does**
-1. Check the session and the daily quota.
+1. Check the session, the daily safety cap and the set balance (ledger).
 2. Validate: every SP belongs to the chosen Tahun and kemahiran, the number of SPs fits the jenis, and the options are in range.
 3. Create the document (queued), its SP links and a job, in one transaction.
-4. Count the use against the quota. A failed generation gives the use back.
+4. Take the sets from the ledger. A failed generation gives them back.
 5. Return the document id.
 
 ## 6. Content blocks
@@ -231,9 +231,10 @@ Prompts are assembled by code from separate files, so one part can improve witho
 
 ## 12. Quota and cost control
 
-- A daily limit per user (for example 10 generations). A module or long assessment can count as more than one.
-- Failed generations do not count.
-- Single-block regenerations have their own, higher limit.
+- Sets are tracked in a ledger (tables `kantung` for buckets and `lejar` for movements), not a daily counter. Creating a document takes sets from the user's unexpired buckets, soonest expiry first, in the same transaction as the document. See [the paid plans design](superpowers/specs/2026-12-22-pelan-berbayar-design.md) for buckets, rollover, refunds and expiry.
+- A module or long assessment can count as more than one set (`kosKuota`).
+- Failed generations do not count: the sets go back to the same buckets, once.
+- `penggunaan` stays as a daily safety cap (`DAILY_LIMIT`, default 15 points a day on any plan) and for the daily single-block regeneration limit of paid accounts (`BLOCK_REGEN_LIMIT`). Free accounts get 10 single-block regenerations in total.
 - Usage is tracked per day so costs can be watched in the admin screen.
 
 ## 13. Quality

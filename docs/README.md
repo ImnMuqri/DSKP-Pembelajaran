@@ -1,6 +1,6 @@
 # Bahan Cikgu: System Design
 
-Bahan Cikgu (working name) is a free web tool that helps Malaysian primary school teachers generate teaching materials that line up with the DSKP. A teacher picks a Standard Pembelajaran (SP), and the system produces a ready-to-print document with a pupil copy and a teacher copy, in PDF or editable Word.
+Bahan Cikgu (working name) is a web tool that helps Malaysian primary school teachers generate teaching materials that line up with the DSKP. A teacher picks a Standard Pembelajaran (SP), and the system produces a ready-to-print document with a pupil copy and a teacher copy, in PDF or editable Word.
 
 The first release covers **Bahasa Melayu SK, Tahun 1 to 3**, based on **DSKP KSSR (Semakan 2017)**.
 
@@ -34,7 +34,7 @@ Every document records which SPs it covers. Every printed page carries the DSKP 
 ## Key decisions
 
 - **Curriculum source:** DSKP KSSR (Semakan 2017). Tahun 1 moves to Kurikulum Persekolahan 2027 from January 2027. The data model carries a curriculum version so KP2027 can be added as data later, without schema changes.
-- **Non-commercial:** the tool is free and credits the DSKP as its reference: *Rujukan: Dokumen Standard Kurikulum dan Pentaksiran (DSKP) KSSR Semakan 2017, Bahagian Pembangunan Kurikulum, Kementerian Pendidikan Malaysia.* If it ever becomes commercial (ads, paid tiers, school licences), the copyright position must be reviewed and written permission from BPK sought.
+- **Paid plans:** new teachers get 3 free sets. More come from Cikgu Plus (RM14.90 a month, 30 sets, or a prepaid pass) or a credit pack (RM20 for 25 sets that never expire), paid through CHIP. Editing, exporting and printing stay unlimited and the library is never deleted. The tool credits the DSKP as its reference: *Rujukan: Dokumen Standard Kurikulum dan Pentaksiran (DSKP) KSSR Semakan 2017, Bahagian Pembangunan Kurikulum, Kementerian Pendidikan Malaysia.* Because the tool is now commercial, the copyright position must be reviewed and written permission from BPK sought before launch. See [the paid plans design](superpowers/specs/2026-12-22-pelan-berbayar-design.md).
 - **No textbook content.** Themes are the project's own generic list, not textbook units. The AI writes original content and never reproduces textbook passages.
 - **Structured output.** The AI fills typed content blocks. It never writes free-form documents. Layout is done by code.
 - **Images on hold.** The first release is text-only. Every block has an image slot reserved for later.
@@ -61,6 +61,7 @@ Every document records which SPs it covers. Every printed page carries the DSKP 
 
 | Phase | Scope |
 |---|---|
-| Fasa 1 (MVP) | BM SK Tahun 1 to 3, Lembaran kerja and Bahan mengajar (text only), preview, PDF and DOCX, Google sign-in, daily quota |
+| Fasa 1 (MVP) | BM SK Tahun 1 to 3, Lembaran kerja and Bahan mengajar (text only), preview, PDF and DOCX, Google sign-in, daily quota (replaced by the set ledger in the paid plans project) |
+| Pelan berbayar | Set ledger, free tier, Cikgu Plus and credit packs through CHIP, renewals, receipts by email, referrals and promo codes. Parent plan (Ibu Bapa Plus) screens come later |
 | Fasa 2 | Soalan pentaksiran with TP targeting, Modul latihan, single-block regeneration |
 | Fasa 3 | Tahun 4 to 6, BM SJK, other subjects, KP2027 curriculum data, images |
