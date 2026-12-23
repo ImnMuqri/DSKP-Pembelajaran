@@ -7,6 +7,7 @@ import { JENIS, LABEL_JENIS, type Jenis, type PerbezaanKurikulum } from '@bahan/
 import { api, mesejRalat } from '../../lib/api.ts'
 import { masaLalu } from '../../lib/masa.ts'
 import { Pembayaran } from '../../komponen/AdminBayar.tsx'
+import { SenaraiPengguna } from '../../komponen/AdminPengguna.tsx'
 import { Ikon } from '../../komponen/Ikon.tsx'
 import { RalatAiman, Tip } from '../../komponen/Maskot.tsx'
 import { Rangka, RangkaTulang } from '../../komponen/Rangka.tsx'
@@ -167,13 +168,61 @@ function PenggunaanHarian() {
   )
 }
 
-const TAB = { kurikulum: ['Kurikulum', Kurikulum], maklum: ['Maklum balas', MaklumBalas], guna: ['Penggunaan', PenggunaanHarian], bayar: ['Pembayaran', Pembayaran] } as const
+interface KerjaGagal { id: number; jenis: 'jana' | 'jana_blok' | 'eksport'; ralat: string | null; cubaan: number; pada: string; dokumenId: string; tajuk: string; jenisDokumen: Jenis; penggunaId: number; emel: string }
+const LABEL_KERJA: Record<KerjaGagal['jenis'], string> = { jana: 'Jana', jana_blok: 'Jana semula blok', eksport: 'Eksport PDF/DOCX' }
+
+/** Kerja yang gagal dengan sebab teknikal. Guru hanya melihat mesej mesra dan kuota mereka dipulangkan. */
+function SenaraiGagal() {
+  const [halaman, setHalaman] = useState(1)
+  const q = useQuery({
+    queryKey: ['admin', 'gagal', halaman],
+    queryFn: () => api<{ item: KerjaGagal[] }>(`/v1/admin/gagal?halaman=${halaman}`),
+    placeholderData: (lama) => lama,
+  })
+  if (q.error) return <RalatAiman mesej={mesejRalat(q.error)} cubaLagi={() => q.refetch()} />
+  if (!q.data) return <Tulang />
+  const item = q.data.item
+  return (
+    <section className="kad" aria-labelledby="gagal">
+      <h2 id="gagal">Kerja gagal</h2>
+      <p className="redup" style={{ margin: '8px 0 16px' }}>Sebab teknikal setiap kegagalan. Guru hanya melihat mesej mesra, dan set mereka dipulangkan.</p>
+      {item.length === 0 ? <p className="redup">{halaman > 1 ? 'Tiada lagi.' : 'Tiada kerja gagal.'}</p> : (
+        <div className="skrol-x">
+          <table className="jadual-admin">
+            <thead><tr><th>Masa</th><th>Kerja</th><th>Bahan</th><th>Pengguna</th><th>Sebab</th></tr></thead>
+            <tbody>
+              {item.map((k) => (
+                <tr key={k.id}>
+                  <td className="kecil" style={{ whiteSpace: 'nowrap' }}>{masaLalu(k.pada)}</td>
+                  <td className="kecil">{LABEL_KERJA[k.jenis]}<div className="redup">{k.cubaan} cubaan</div></td>
+                  <td><Link href={`/admin/dokumen/?id=${k.dokumenId}`}><strong>{k.tajuk}</strong></Link><div className="kecil redup">{LABEL_JENIS[k.jenisDokumen]}</div></td>
+                  <td className="kecil"><Link href={`/admin/pengguna/?id=${k.penggunaId}`}>{k.emel}</Link></td>
+                  <td className="kecil" style={{ maxWidth: 420, overflowWrap: 'anywhere' }}>{k.ralat ?? <span className="redup">Tiada sebab direkod</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {(halaman > 1 || item.length === 50) && (
+        <div style={{ display: 'flex', gap: 12, marginTop: 18 }}>
+          <button className="btn btn-garis" disabled={halaman === 1} onClick={() => setHalaman(halaman - 1)}><Ikon n="kiri" /> Lebih baharu</button>
+          <button className="btn btn-garis" disabled={item.length < 50} onClick={() => setHalaman(halaman + 1)}>Lebih lama <Ikon n="kanan" /></button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+const Penggunaan = () => <div style={{ display: 'grid', gap: 24 }}><PenggunaanHarian /><SenaraiGagal /></div>
+
+const TAB = { pengguna: ['Pengguna', SenaraiPengguna], kurikulum: ['Kurikulum', Kurikulum], maklum: ['Maklum balas', MaklumBalas], guna: ['Penggunaan', Penggunaan], bayar: ['Pembayaran', Pembayaran] } as const
 type Tab = keyof typeof TAB
 
 function IsiAdmin() {
   const q = useSearchParams().get('tab') ?? ''
   const router = useRouter()
-  const tab: Tab = q in TAB ? (q as Tab) : 'kurikulum'
+  const tab: Tab = q in TAB ? (q as Tab) : 'pengguna'
   const Isi = TAB[tab][1]
   return (
     <div className="isi">

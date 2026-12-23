@@ -1,5 +1,6 @@
 'use client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
 import { useCallback, useState, type FormEvent } from 'react'
 import { PELAN, hargaSen, labelProduk, type IdPelan } from '@bahan/kongsi'
 import { api, mesejRalat } from '../lib/api.ts'
@@ -74,7 +75,36 @@ function Beri() {
   )
 }
 
+interface ItemPromo { id: number; kod: string; pelan: IdPelan; hargaSen: number; tamatPada: string | null; hadGuna: number | null; kiraanGuna: number; aktif: boolean }
+
+function SenaraiPromo() {
+  const q = useQuery({ queryKey: ['admin', 'promo'], queryFn: () => api<{ item: ItemPromo[] }>('/v1/admin/kod-promo') })
+  if (q.error) return <RalatAiman mesej={mesejRalat(q.error)} cubaLagi={() => q.refetch()} />
+  if (!q.data) return <div className="tulang" style={{ height: 120 }} aria-busy="true" aria-label="Memuatkan" />
+  if (q.data.item.length === 0) return <p className="redup" style={{ marginBottom: 20 }}>Belum ada kod promo.</p>
+  return (
+    <div className="skrol-x" style={{ marginBottom: 28 }}>
+      <table className="jadual-admin">
+        <thead><tr><th>Kod</th><th>Pelan</th><th>Bulan pertama</th><th>Digunakan</th><th>Tamat</th><th>Status</th></tr></thead>
+        <tbody>
+          {q.data.item.map((k) => (
+            <tr key={k.id}>
+              <td><strong>{k.kod}</strong></td>
+              <td className="kecil">{PELAN[k.pelan]?.nama ?? k.pelan}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{rm(k.hargaSen)}</td>
+              <td>{k.kiraanGuna}{k.hadGuna !== null && <span className="redup"> / {k.hadGuna}</span>}</td>
+              <td className="kecil" style={{ whiteSpace: 'nowrap' }}>{k.tamatPada ? tarikhBM(k.tamatPada) : '–'}</td>
+              <td><span className={`lencana-status${k.aktif ? '' : ' gagal'}`} style={k.aktif ? { background: 'var(--tint)', color: 'var(--biru)' } : undefined}>{k.aktif ? 'aktif' : k.hadGuna !== null && k.kiraanGuna >= k.hadGuna ? 'habis' : 'tamat'}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function KodPromo() {
+  const qc = useQueryClient()
   const [kod, setKod] = useState('')
   const [pelan, setPelan] = useState<IdPelan>('cikgu_plus')
   const [harga, setHarga] = useState('')
@@ -90,7 +120,7 @@ function KodPromo() {
         hadGuna: Number(had),
       },
     }),
-    onSuccess: () => { setKod(''); setHarga(''); setTamat(''); setHad('') },
+    onSuccess: () => { setKod(''); setHarga(''); setTamat(''); setHad(''); void qc.invalidateQueries({ queryKey: ['admin', 'promo'] }) },
   })
   const sah = /^[A-Za-z0-9_-]+$/.test(kod.trim()) && Number.isInteger(sen) && sen > 0 && sen <= hargaSen({ jenis: 'pelan', pelan, cara: 'auto' })
     && tamat !== '' && Number.isInteger(Number(had)) && Number(had) > 0
@@ -98,6 +128,8 @@ function KodPromo() {
     <section className="kad" aria-labelledby="promo">
       <h2 id="promo">Kod promo</h2>
       <p className="redup" style={{ margin: '8px 0 16px' }}>Harga bulan pertama bagi pelan bulanan sahaja. Satu pelan bagi satu kod, dan satu guna bagi satu akaun.</p>
+      <SenaraiPromo />
+      <h3 style={{ marginBottom: 12 }}>Cipta kod baharu</h3>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); cipta.mutate() }} style={{ display: 'grid', gap: 12, maxWidth: 480 }}>
         <div className="medan"><label htmlFor="p-kod">Kod</label><input id="p-kod" className="input" required maxLength={40} value={kod} onChange={(e) => setKod(e.target.value)} /></div>
         <div className="medan">
@@ -163,7 +195,7 @@ function Senarai() {
                 <tr key={b.id}>
                   <td>{b.id}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{tarikhBM(b.dibayarPada ?? b.diciptaPada)}</td>
-                  <td className="kecil">{b.emel}<div className="redup">ID {b.penggunaId}</div></td>
+                  <td className="kecil"><Link href={`/admin/pengguna/?id=${b.penggunaId}`}>{b.emel}</Link><div className="redup">ID {b.penggunaId}</div></td>
                   <td>{labelProduk(b.produk)}{b.kodPromo && <div className="kecil redup">Promo {b.kodPromo}</div>}{b.nota && <div className="kecil redup">{b.nota}</div>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{rm(b.amaunSen)}</td>
                   <td><span className={`lencana-status${b.status === 'gagal' ? ' gagal' : ''}`}>{b.status}</span>{b.resit && <div className="kecil redup">{b.resit}</div>}</td>

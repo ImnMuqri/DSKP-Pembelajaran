@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { JENIS, PELAN, hargaSen, type Jenis, type Produk } from '@bahan/kongsi'
+import { SYARAT_SEMASA, langgananSemasa } from '../bayar/akaun.ts'
 import { catatPulang } from '../bayar/pulang.ts'
 import { tunaikan } from '../bayar/tunai.ts'
-import { beriKantung } from '../lejar.ts'
+import { bakiSet, beriKantung } from '../lejar.ts'
 import { json, laksana, pilih, satu } from '../db/pangkalan.ts'
 import { muatDokumen } from '../dokumen.ts'
 import { RalatHttp, tiada, type Konteks } from '../http.ts'
@@ -63,6 +64,98 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
     }
   })
 
+  const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null)
+
+  /** Ringkasan pengguna untuk senarai dan butiran. Baki set dan pelan dikira seperti di akaun guru. */
+  const ringkasan = async (syarat: string, nilai: unknown[], ekor = '') => {
+    const kini = new Date()
+    const baris = await pilih(pool, `SELECT p.id, p.nama, p.emel, p.sekolah, p.tahun, p.peranan, p.onboarding_pada, p.dicipta_pada,
+        (SELECT COUNT(*) FROM dokumen d WHERE d.pengguna_id = p.id) dokumen,
+        (SELECT MAX(d.dicipta_pada) FROM dokumen d WHERE d.pengguna_id = p.id) dokumen_terakhir,
+        (SELECT MAX(s.dicipta_pada) FROM sesi s WHERE s.pengguna_id = p.id) log_masuk_terakhir,
+        (SELECT COALESCE(SUM(k.baki), 0) FROM kantung k WHERE k.pengguna_id = p.id AND k.unit = 'set' AND (k.luput_pada IS NULL OR k.luput_pada > ?)) baki_set,
+        (SELECT l.pelan FROM langganan l WHERE l.pengguna_id = p.id AND ${SYARAT_SEMASA} ORDER BY l.tamat_pada DESC, l.id DESC LIMIT 1) pelan
+      FROM pengguna p ${syarat} ${ekor}`, [kini, kini, ...nilai])
+    return baris.map((b) => ({
+      id: Number(b.id), nama: b.nama as string, emel: b.emel as string, sekolah: (b.sekolah as string | null) ?? null,
+      tahun: json<number[]>(b.tahun), peranan: b.peranan as 'guru' | 'admin', profilLengkap: b.onboarding_pada !== null,
+      pelan: (b.pelan as string | null) ?? null, bakiSet: Number(b.baki_set), dokumen: Number(b.dokumen),
+      dokumenTerakhir: iso(b.dokumen_terakhir), logMasukTerakhir: iso(b.log_masuk_terakhir), diciptaPada: iso(b.dicipta_pada)!,
+    }))
+  }
+
+  // Senarai pengguna: carian nama, e-mel atau sekolah.
+  app.get('/v1/admin/pengguna', async (req) => {
+    perluAdmin(req)
+    const { halaman, cari } = z.object({ halaman: z.coerce.number().int().min(1).default(1), cari: z.string().trim().max(100).default('') }).parse(req.query)
+    const corak = `%${cari.replace(/[\\%_]/g, (h) => `\\${h}`)}%`
+    const tapis = cari ? 'WHERE p.nama LIKE ? OR p.emel LIKE ? OR p.sekolah LIKE ?' : ''
+    const nilaiTapis = cari ? [corak, corak, corak] : []
+    const item = await ringkasan(tapis, [...nilaiTapis, (halaman - 1) * 50], 'ORDER BY p.dicipta_pada DESC, p.id DESC LIMIT 50 OFFSET ?')
+    const jumlah = await satu(pool, `SELECT COUNT(*) n FROM pengguna p ${tapis}`, nilaiTapis)
+    return { item, jumlah: Number(jumlah?.n ?? 0), halaman }
+  })
+
+  // Butiran satu pengguna: ringkasan, pelan, kantung yang masih ada, bahan terkini dan semua pembayaran.
+  app.get<{ Params: { id: string } }>('/v1/admin/pengguna/:id', async (req) => {
+    perluAdmin(req)
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params)
+    const [p] = await ringkasan('WHERE p.id = ?', [id])
+    if (!p) throw new RalatHttp(404, 'Pengguna tidak dijumpai.')
+    const kini = new Date()
+    const l = await langgananSemasa(pool, id, kini)
+    const baki = await bakiSet(pool, id, kini)
+    const kantung = await pilih(pool, `SELECT id, unit, sumber, diberi, baki, luput_pada, nota, dicipta_pada FROM kantung
+      WHERE pengguna_id=? AND (luput_pada IS NULL OR luput_pada > ?) ORDER BY dicipta_pada DESC, id DESC`, [id, kini])
+    const dokumen = await pilih(pool, `SELECT id, tajuk, jenis, tahun, status, dicipta_pada FROM dokumen WHERE pengguna_id=?
+      ORDER BY dicipta_pada DESC LIMIT 50`, [id])
+    const bayar = await pilih(pool, `SELECT id, produk, jumlah_sen, status, no_resit, kod_promo, dibayar_pada, dicipta_pada FROM pembayaran
+      WHERE pengguna_id=? ORDER BY dicipta_pada DESC, id DESC`, [id])
+    return {
+      pengguna: p,
+      langganan: l ? { pelan: l.pelan as string, cara: l.cara as string, status: l.status as string, tamatPada: iso(l.tamat_pada) } : null,
+      blokBaki: baki.blok.percumaBaki,
+      kantung: kantung.map((k) => ({
+        id: Number(k.id), unit: k.unit as 'set' | 'blok', sumber: k.sumber as string, diberi: Number(k.diberi), baki: Number(k.baki),
+        luputPada: iso(k.luput_pada), nota: (k.nota as string | null) ?? null, diciptaPada: iso(k.dicipta_pada)!,
+      })),
+      dokumen: dokumen.map((d) => ({ id: d.id as string, tajuk: d.tajuk as string, jenis: d.jenis as Jenis, tahun: Number(d.tahun), status: d.status as string, diciptaPada: iso(d.dicipta_pada)! })),
+      pembayaran: bayar.map((b) => ({
+        id: Number(b.id), produk: json<Produk>(b.produk), amaunSen: Number(b.jumlah_sen), status: b.status as string,
+        resit: (b.no_resit as string | null) ?? null, kodPromo: (b.kod_promo as string | null) ?? null, dibayarPada: iso(b.dibayar_pada), diciptaPada: iso(b.dicipta_pada)!,
+      })),
+    }
+  })
+
+  // Kerja yang gagal (jana, jana semula blok, eksport) dengan sebab teknikal; guru hanya melihat mesej mesra.
+  app.get('/v1/admin/gagal', async (req) => {
+    perluAdmin(req)
+    const { halaman } = z.object({ halaman: z.coerce.number().int().min(1).default(1) }).parse(req.query)
+    const baris = await pilih(pool, `SELECT k.id, k.jenis, k.ralat, k.cubaan, k.dikemas_pada, d.id dokumen_id, d.tajuk, d.jenis jenis_dokumen,
+        p.id pengguna_id, p.emel
+      FROM kerja k JOIN dokumen d ON d.id = k.dokumen_id JOIN pengguna p ON p.id = d.pengguna_id
+      WHERE k.status = 'failed' ORDER BY k.dikemas_pada DESC, k.id DESC LIMIT 50 OFFSET ?`, [(halaman - 1) * 50])
+    return {
+      item: baris.map((b) => ({
+        id: Number(b.id), jenis: b.jenis as 'jana' | 'jana_blok' | 'eksport', ralat: (b.ralat as string | null) ?? null, cubaan: Number(b.cubaan),
+        pada: iso(b.dikemas_pada)!, dokumenId: b.dokumen_id as string, tajuk: b.tajuk as string, jenisDokumen: b.jenis_dokumen as Jenis,
+        penggunaId: Number(b.pengguna_id), emel: b.emel as string,
+      })),
+      halaman,
+    }
+  })
+
+  // Tukar peranan. Admin tidak boleh menukar peranan sendiri, supaya tidak terkunci keluar daripada halaman admin.
+  app.post<{ Params: { id: string } }>('/v1/admin/pengguna/:id/peranan', async (req) => {
+    const admin = perluAdmin(req)
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params)
+    const { peranan } = z.object({ peranan: z.enum(['guru', 'admin']) }).strict().parse(req.body)
+    if (id === admin.id) throw new RalatHttp(400, 'Anda tidak boleh menukar peranan sendiri.')
+    const h = await laksana(pool, 'UPDATE pengguna SET peranan=? WHERE id=?', [peranan, id])
+    if (!h.affectedRows) throw new RalatHttp(404, 'Pengguna tidak dijumpai.')
+    return { id, peranan }
+  })
+
   const NOTA = z.string().trim().min(1).max(200)
 
   // E-mel pengguna dipaparkan kepada admin sahaja dan tidak dilog.
@@ -71,7 +164,6 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
     const { halaman } = z.object({ halaman: z.coerce.number().int().min(1).default(1) }).parse(req.query)
     const baris = await pilih(pool, `SELECT b.*, p.emel FROM pembayaran b JOIN pengguna p ON p.id = b.pengguna_id
       ORDER BY b.dicipta_pada DESC, b.id DESC LIMIT 50 OFFSET ?`, [(halaman - 1) * 50])
-    const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null)
     return {
       item: baris.map((b) => ({
         id: Number(b.id), penggunaId: Number(b.pengguna_id), emel: b.emel as string, status: b.status as string, jenis: b.jenis as string,
@@ -112,6 +204,26 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
     await tunaikan(ktx, String(b.chip_id))
     const s = (await satu(pool, 'SELECT status FROM pembayaran WHERE id=?', [id]))!
     return { id, status: s.status as string }
+  })
+
+  // kiraan_guna naik hanya apabila belian dengan kod itu dibayar (tunai.ts).
+  app.get('/v1/admin/kod-promo', async (req) => {
+    perluAdmin(req)
+    const kini = Date.now()
+    const baris = await pilih(pool, `SELECT k.id, k.kod, k.pelan, k.harga_bulan_pertama_sen, k.tamat_pada, k.had_guna, k.kiraan_guna, k.dicipta_pada
+      FROM kod_promo k ORDER BY k.dicipta_pada DESC, k.id DESC`)
+    return {
+      item: baris.map((k) => {
+        const tamat = iso(k.tamat_pada)
+        const guna = Number(k.kiraan_guna)
+        const had = k.had_guna === null ? null : Number(k.had_guna)
+        return {
+          id: Number(k.id), kod: k.kod as string, pelan: k.pelan as string, hargaSen: Number(k.harga_bulan_pertama_sen),
+          tamatPada: tamat, hadGuna: had, kiraanGuna: guna, diciptaPada: iso(k.dicipta_pada)!,
+          aktif: (tamat === null || new Date(tamat).getTime() > kini) && (had === null || guna < had),
+        }
+      }),
+    }
   })
 
   app.post('/v1/admin/kod-promo', async (req, reply) => {

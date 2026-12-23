@@ -476,6 +476,61 @@ describe('admin', () => {
     const rosak = await app.inject({ method: 'POST', url: '/v1/admin/kurikulum/import', cookies: admin, payload: { fail: { tahun: 3 }, sahkan: true } })
     expect(rosak.statusCode).toBe(400)
   })
+
+  it('senarai pengguna, carian, dan tukar peranan', async () => {
+    const guru = await masuk('cikgu.senarai@x.my', 'Cikgu Senarai')
+    const admin = await masuk('admin.senarai@x.my')
+    await laksana(pool, `UPDATE pengguna SET peranan='admin' WHERE emel='admin.senarai@x.my'`)
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/pengguna', cookies: guru })).statusCode).toBe(403)
+
+    const r = await app.inject({ method: 'GET', url: '/v1/admin/pengguna?cari=senarai', cookies: admin })
+    expect(r.statusCode).toBe(200)
+    const b = r.json<{ item: { id: number; emel: string; peranan: string; bakiSet: number; pelan: string | null; dokumen: number; logMasukTerakhir: string | null }[]; jumlah: number }>()
+    expect(b.jumlah).toBe(2)
+    const c = b.item.find((x) => x.emel === 'cikgu.senarai@x.my')!
+    expect(c).toMatchObject({ peranan: 'guru', pelan: null, dokumen: 0 })
+    expect(c.bakiSet).toBeGreaterThanOrEqual(0)
+    expect(c.logMasukTerakhir).not.toBeNull()
+    // % dalam carian ialah teks biasa, bukan kad liar.
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/pengguna?cari=%25', cookies: admin })).json().jumlah).toBe(0)
+
+    const naik = await app.inject({ method: 'POST', url: `/v1/admin/pengguna/${c.id}/peranan`, cookies: admin, payload: { peranan: 'admin' } })
+    expect(naik.json()).toEqual({ id: c.id, peranan: 'admin' })
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/usage', cookies: guru })).statusCode).toBe(200)
+    await app.inject({ method: 'POST', url: `/v1/admin/pengguna/${c.id}/peranan`, cookies: admin, payload: { peranan: 'guru' } })
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/usage', cookies: guru })).statusCode).toBe(403)
+
+    const diri = b.item.find((x) => x.emel === 'admin.senarai@x.my')!
+    expect((await app.inject({ method: 'POST', url: `/v1/admin/pengguna/${diri.id}/peranan`, cookies: admin, payload: { peranan: 'guru' } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: '/v1/admin/pengguna/999999/peranan', cookies: admin, payload: { peranan: 'admin' } })).statusCode).toBe(404)
+  })
+
+  it('butiran pengguna, kerja gagal, dan senarai kod promo', async () => {
+    const guru = await masuk('cikgu.butiran@x.my', 'Cikgu Butiran')
+    const admin = await masuk('admin.butiran@x.my')
+    await laksana(pool, `UPDATE pengguna SET peranan='admin' WHERE emel='admin.butiran@x.my'`)
+    const g = (await app.inject({ method: 'GET', url: '/v1/admin/pengguna?cari=cikgu.butiran', cookies: admin })).json<{ item: { id: number }[] }>().item[0]!
+    const { id: dokumenId } = (await cipta(guru.sesi)).json<{ id: string }>()
+    await laksana(pool, `UPDATE kerja SET status='failed', ralat='Had masa model', cubaan=3 WHERE dokumen_id=?`, [dokumenId])
+    await app.inject({ method: 'POST', url: '/v1/admin/kantung', cookies: admin, payload: { penggunaId: g.id, jumlah: 5, nota: 'Hadiah ujian' } })
+
+    expect((await app.inject({ method: 'GET', url: `/v1/admin/pengguna/${g.id}`, cookies: guru })).statusCode).toBe(403)
+    const b = (await app.inject({ method: 'GET', url: `/v1/admin/pengguna/${g.id}`, cookies: admin })).json()
+    expect(b.pengguna).toMatchObject({ id: g.id, emel: 'cikgu.butiran@x.my', dokumen: 1 })
+    expect(b.langganan).toBeNull()
+    expect(b.dokumen[0]).toMatchObject({ id: dokumenId, jenis: 'lembaran_kerja' })
+    expect(b.kantung.find((k: { sumber: string }) => k.sumber === 'admin')).toMatchObject({ unit: 'set', diberi: 5, baki: 5, nota: 'Hadiah ujian', luputPada: null })
+    expect(b.pembayaran).toEqual([])
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/pengguna/999999', cookies: admin })).statusCode).toBe(404)
+
+    const gagal = (await app.inject({ method: 'GET', url: '/v1/admin/gagal', cookies: admin })).json<{ item: { dokumenId: string }[] }>()
+    expect(gagal.item.find((x) => x.dokumenId === dokumenId)).toMatchObject({ jenis: 'jana', ralat: 'Had masa model', cubaan: 3, emel: 'cikgu.butiran@x.my' })
+
+    const tamat = new Date(Date.now() + 7 * 86400_000).toISOString()
+    await app.inject({ method: 'POST', url: '/v1/admin/kod-promo', cookies: admin, payload: { kod: 'senarai1', pelan: 'cikgu_plus', hargaSen: 100, tamatPada: tamat, hadGuna: 2 } })
+    const promo = (await app.inject({ method: 'GET', url: '/v1/admin/kod-promo', cookies: admin })).json<{ item: { kod: string }[] }>()
+    expect(promo.item.find((k) => k.kod === 'SENARAI1')).toMatchObject({ pelan: 'cikgu_plus', hargaSen: 100, hadGuna: 2, kiraanGuna: 0, aktif: true })
+  })
 })
 
 describe('fail', () => {
