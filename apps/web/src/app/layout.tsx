@@ -24,8 +24,10 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 
 export default function Akar({ children }: { children: ReactNode }) {
   return (
-    <html lang="ms">
+    // Laman dalam BM untuk guru BM: terjemahan pelayar akan mengubah kandungan lembaran dalam penyunting dan pratonton.
+    <html lang="ms" translate="no">
       <head>
+        <meta name="google" content="notranslate" />
         {/* Gaya cetakan yang sama dengan pemapar PDF, supaya pratonton sepadan dengan cetakan. */}
         <style dangerouslySetInnerHTML={{ __html: CSS_CETAK + CSS_SUNTING }} />
       </head>

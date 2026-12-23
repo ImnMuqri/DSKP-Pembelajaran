@@ -187,7 +187,7 @@ function Senarai() {
 
 export function Pembayaran() {
   return (
-    <div className="tindanan">
+    <div style={{ display: 'grid', gap: 24 }}>
       <Senarai />
       <Beri />
       <KodPromo />
