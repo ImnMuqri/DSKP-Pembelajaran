@@ -96,6 +96,19 @@ describe('beli dan tunaikan', () => {
     expect(await langganan(p)).toHaveLength(0)
   })
 
+  it.each(['cleared', 'settled'] as const)('belian yang CHIP sudah gerakkan ke %s tetap ditunaikan', async (st) => {
+    const { sesi } = await masuk(`pek-${st}@contoh.my`)
+    const p = await idPengguna(`pek-${st}@contoh.my`)
+    const r = await beli(sesi, PEK)
+    expect(r.statusCode, r.body).toBe(200)
+    const { id } = r.json<{ id: number }>()
+    const c = await chipId(id)
+    pintu.tanda(c, st)
+    expect((await panggilBalik(c)).statusCode).toBe(200)
+    expect(await satu(pool, 'SELECT status FROM pembayaran WHERE id=?', [id])).toMatchObject({ status: 'dibayar' })
+    expect(await kantung(p, 'pek')).toHaveLength(1)
+  })
+
   it('panggilan balik serentak memberi sekali sahaja', async () => {
     const { sesi } = await masuk('serentak@contoh.my')
     const p = await idPengguna('serentak@contoh.my')

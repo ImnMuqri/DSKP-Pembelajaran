@@ -10,6 +10,8 @@ import type { BelianChip } from './pintu.ts'
 
 /** Status CHIP yang muktamad. 'error' (percubaan kad gagal) bukan muktamad: pelanggan boleh mencuba lagi pada checkout yang sama. */
 const STATUS_GAGAL = new Set(['cancelled', 'expired'])
+/** Status CHIP selepas bayaran diterima: 'paid', kemudian 'cleared' dan 'settled' apabila wang dijelaskan. */
+const STATUS_DIBAYAR = new Set(['paid', 'cleared', 'settled'])
 const PERCUBAAN = 5
 
 /** Rujukan belian CHIP bagi satu baris pembayaran. Disemak semula dalam tunaikan. */
@@ -110,7 +112,7 @@ export async function tunaikan(ktx: Pick<Konteks, 'pool' | 'pintu'>, chipId: str
     await laksana(ktx.pool, `UPDATE pembayaran SET status='gagal' WHERE id=? AND status='menunggu'`, [baris.id])
     return 'abai'
   }
-  if (b.status !== 'paid') return 'abai'
+  if (!STATUS_DIBAYAR.has(b.status)) return 'abai'
 
   let hasil: 'dibayar' | 'sudah' | 'abai' = 'abai'
   for (let cubaan = 1; ; cubaan++) {

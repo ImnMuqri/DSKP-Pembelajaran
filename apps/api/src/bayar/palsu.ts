@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { RalatCaj, type BelianChip, type PintuBayar } from './pintu.ts'
 
 /** Pintu bayar dalam ingatan untuk pembangunan dan ujian. `urlBayar` menuju GET /v1/bayar/palsu/:id (Tugasan 5). */
-export function pintuPalsu(urlApi: string): PintuBayar & { tanda(id: string, hasil: 'paid' | 'error'): void; gagalkanCajSeterusnya(kod?: 'invalid_recurring_token'): void } {
+export function pintuPalsu(urlApi: string): PintuBayar & { tanda(id: string, hasil: 'paid' | 'cleared' | 'settled' | 'error'): void; gagalkanCajSeterusnya(kod?: 'invalid_recurring_token'): void } {
   const belian = new Map<string, BelianChip>()
   const simpan = new Set<string>()
   let gagal: { kod?: 'invalid_recurring_token' } | null = null
@@ -48,7 +48,7 @@ export function pintuPalsu(urlApi: string): PintuBayar & { tanda(id: string, has
     tanda(id, hasil) {
       const b = dapat(id)
       b.status = hasil
-      if (hasil === 'paid') Object.assign(b, { kaedah: 'visa', kadAkhir4: '4242', kadTamat: '12/30', tokenBerulang: simpan.has(id) })
+      if (hasil !== 'error') Object.assign(b, { kaedah: 'visa', kadAkhir4: '4242', kadTamat: '12/30', tokenBerulang: simpan.has(id) })
     },
   }
 }
