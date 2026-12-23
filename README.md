@@ -29,6 +29,8 @@ Tanpa `ANTHROPIC_API_KEY`, pekerja menggunakan kandungan contoh. Untuk menjadika
 
 ## Bayaran dan e-mel
 
+Semua pemboleh ubah dalam jadual di bawah (kecuali `EMAIL_CONCURRENCY` dan `DAILY_LIMIT`) wajib dalam produksi.
+
 Pelan berbayar (Cikgu Plus bulanan atau prabayar) dan pek kredit dibayar melalui [CHIP](https://www.chip-in.asia). E-mel transaksi (resit, peringatan) dihantar melalui [Resend](https://resend.com). Pemboleh ubah persekitaran dalam `apps/api/.env` (lihat `.env.example`):
 
 | Pemboleh ubah | Fungsi |
@@ -42,7 +44,7 @@ Pelan berbayar (Cikgu Plus bulanan atau prabayar) dan pek kredit dibayar melalui
 
 Persediaan CHIP: cipta akaun di CHIP, salin Brand ID dan Secret Key, dan daftarkan `<API_URL>/v1/chip/callback` sebagai URL panggilan balik. Persediaan Resend: cipta akaun, sahkan domain penghantar, dan cipta kunci API.
 
-Tanpa kunci CHIP, di luar produksi, pintu bayar palsu digunakan: butang "Bayar" pada halaman pembayaran palsu menandakan bayaran berjaya, jadi seluruh aliran berjalan secara tempatan. Tanpa `RESEND_API_KEY`, e-mel hanya ditulis ke log. Dalam produksi, kunci CHIP wajib.
+Tanpa kunci CHIP, di luar produksi, pintu bayar palsu digunakan: butang "Bayar" pada halaman pembayaran palsu menandakan bayaran berjaya, jadi seluruh aliran berjalan secara tempatan. Di luar produksi, tanpa `RESEND_API_KEY`, e-mel hanya ditulis ke log. Dalam produksi, API enggan bermula tanpa `CHIP_BRAND_ID`, `CHIP_SECRET_KEY`, `CHIP_PUBLIC_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `BUSINESS_NAME` dan `BUSINESS_SSM`.
 
 ## Ujian
 
