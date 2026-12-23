@@ -131,6 +131,10 @@ button:disabled { cursor: not-allowed; }
 .cip-baris { display: flex; flex-wrap: wrap; gap: 10px; }
 .cip { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 2px solid var(--garis); border-radius: 999px; padding: 9px 20px; font-weight: 800; color: var(--dakwat); min-height: 44px; }
 .cip:hover:not(:disabled) { border-color: var(--garis-kuat); }
+/* Pilihan (select) berbentuk cip: anak panah sendiri supaya sama pada setiap pelayar dan telefon. */
+select.cip { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 46px; line-height: 1.2;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231E1B4B' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center; }
+select.cip:focus-visible { outline: 3px solid var(--biru); outline-offset: 2px; }
 .cip[aria-pressed=true], .cip[aria-checked=true] { background: var(--tint); border-color: var(--biru); }
 .cip .tik { display: none; color: var(--biru); }
 .cip[aria-pressed=true] .tik, .cip[aria-checked=true] .tik { display: inline; }
@@ -169,14 +173,16 @@ button:disabled { cursor: not-allowed; }
 .tip-ralat img { background: #F6B4B4; }
 .notis { display: flex; align-items: center; gap: 10px; background: var(--tint); color: var(--dakwat); border-radius: 16px; padding: 10px 16px; font-weight: 700; font-size: 14px; }
 .gelembung { position: relative; background: #fff; color: var(--dakwat); border-radius: 24px; padding: 12px 20px; font-family: var(--tajuk); font-size: 18px; font-weight: 600; }
-.gelembung::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: -11px; border: 11px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.gelembung::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -11px; border: 11px solid transparent; border-bottom: 0; border-top-color: #fff; }
 .gelembung-lilac { background: var(--lavender); }
 .gelembung-lilac::after { border-top-color: var(--lavender); }
 
 /* Forms */
 .medan { display: grid; gap: 6px; }
 .medan label, .label { font-weight: 800; }
-.input { width: 100%; border: 2px solid var(--garis-kuat); border-radius: 16px; padding: 12px 18px; background: #fff; min-height: 48px; }
+.input { width: 100%; border: 2px solid var(--garis-kuat); border-radius: 16px; padding: 12px 18px; background: #fff; color: var(--dakwat); min-height: 48px; }
+/* Warna sendiri, bukan warna induk: dalam .hero teks induk putih, jadi teks yang ditaip tidak kelihatan. */
+.input::placeholder { color: var(--kelabu); opacity: 1; }
 .input:focus { outline: none; border-color: var(--biru); box-shadow: 0 0 0 3px rgba(59, 50, 200, .15); }
 .carian { position: relative; }
 .carian svg { position: absolute; left: 18px; top: 50%; margin-top: -9px; color: var(--kelabu); }
