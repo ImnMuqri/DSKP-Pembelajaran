@@ -5,7 +5,7 @@ This document describes the services, data, generation pipeline, rendering and q
 ## 1. Architecture
 
 ```
-Next.js web (Cloudflare Pages)
+Next.js web (static export, Railway)
         │  REST, session cookie
 Fastify API (Railway) ──────► MySQL (Railway)
         │  writes a job row        ▲
@@ -81,7 +81,7 @@ All endpoints sit under a versioned prefix and require a session unless stated.
 | Auth | GET auth/me | Current user and profile |
 | Auth | POST auth/logout | End the session |
 | Profile | PATCH me | Update name, school, Tahun taught |
-| Curriculum | GET kurikulum/{subject}/{tahun} | The full tree for one Tahun. Cacheable at Cloudflare because it rarely changes |
+| Curriculum | GET kurikulum/{subject}/{tahun} | The full tree for one Tahun. Cacheable because it rarely changes |
 | Documents | POST generations | Validate the request, check quota, create the document and job, return the id |
 | Documents | GET generations/{id} | Status, current stage and output |
 | Documents | GET generations | The user's library, paginated, filterable by jenis, Tahun and tema |

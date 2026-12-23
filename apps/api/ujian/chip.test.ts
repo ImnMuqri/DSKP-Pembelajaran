@@ -119,14 +119,14 @@ describe('pintuPalsu', () => {
 
 describe('konfig pembayaran', () => {
   it('konfig produksi tanpa kunci CHIP gagal bermula', () => {
-    const asas = { NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: kunciAwam, RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '123' }
+    const asas = { NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: kunciAwam, RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '123', R2_ACCOUNT_ID: 'akaun', R2_ACCESS_KEY_ID: 'i', R2_SECRET_ACCESS_KEY: 'r', R2_BUCKET: 'baldi' }
     expect(bacaKonfig(asas).chip).toEqual({ brandId: 'b', rahsia: 's', kunciAwam })
-    for (const nama of ['CHIP_BRAND_ID', 'CHIP_SECRET_KEY', 'CHIP_PUBLIC_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'BUSINESS_NAME', 'BUSINESS_SSM']) {
+    for (const nama of ['CHIP_BRAND_ID', 'CHIP_SECRET_KEY', 'CHIP_PUBLIC_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'BUSINESS_NAME', 'BUSINESS_SSM', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) {
       expect(() => bacaKonfig({ ...asas, [nama]: '' })).toThrow(nama)
     }
   })
   it('CHIP_PUBLIC_KEY yang rosak: produksi enggan bermula; dalam .env satu baris dengan \\n diterima', () => {
-    const asas = { NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '123' }
+    const asas = { NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '123', R2_ACCOUNT_ID: 'akaun', R2_ACCESS_KEY_ID: 'i', R2_SECRET_ACCESS_KEY: 'r', R2_BUCKET: 'baldi' }
     for (const rosak of ['k', 'bukan kunci', kunciAwam.slice(0, 120)]) {
       expect(() => bacaKonfig({ ...asas, CHIP_PUBLIC_KEY: rosak })).toThrow('CHIP_PUBLIC_KEY')
     }

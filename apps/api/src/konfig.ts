@@ -49,6 +49,12 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
   if (produksi && kunciAwamChip && !kunciAwamSah(kunciAwamChip)) {
     throw new Error('CHIP_PUBLIC_KEY is not a valid PEM public key (use the output of CHIP GET /public_key/)')
   }
+  // API dan pekerja berjalan pada mesin berasingan tanpa cakera bersama: fail eksport mesti dalam R2.
+  if (produksi) {
+    for (const nama of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) {
+      if (!env[nama]) throw new Error(`${nama} is required in production (exports must be in R2, shared by the API and worker)`)
+    }
+  }
   return {
     pangkalan: env.DATABASE_URL ?? 'mysql://root:root@127.0.0.1:3307/bahancikgu',
     port: nombor('PORT', 4000),

@@ -61,26 +61,35 @@ export function storanTempatan(folder: string, konfig: Pick<Konfig, 'rahsia' | '
   }
 }
 
-export function storanR2(k: Extract<Konfig['storan'], { jenis: 'r2' }>): Storan {
-  const s3 = new S3Client({
-    region: 'auto',
-    endpoint: `https://${k.akaun}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId: k.kunci, secretAccessKey: k.rahsiaKunci },
-  })
+/** Cloudflare R2. `s3` boleh diganti dalam ujian. */
+export function storanR2(k: Extract<Konfig['storan'], { jenis: 'r2' }>, s3: Pick<S3Client, 'send'> = pelangganR2(k)): Storan {
   return {
     async simpan(kunci, data, jenisKandungan) {
       await s3.send(new PutObjectCommand({ Bucket: k.baldi, Key: kunci, Body: data, ContentType: jenisKandungan }))
     },
     async pautan(kunci, namaFail, saat) {
       const cmd = new GetObjectCommand({ Bucket: k.baldi, Key: kunci, ResponseContentDisposition: kandunganLampiran(namaFail) })
-      return getSignedUrl(s3, cmd, { expiresIn: Math.max(1, saat) })
+      return getSignedUrl(s3 as S3Client, cmd, { expiresIn: Math.max(1, saat) })
     },
+    // Senarai paling banyak 1000 objek sehalaman: ikut setiap halaman, padam berkelompok.
     async padamAwalan(awalan) {
-      const senarai = await s3.send(new ListObjectsV2Command({ Bucket: k.baldi, Prefix: `${awalan}/` }))
-      const objek = (senarai.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []))
-      if (objek.length) await s3.send(new DeleteObjectsCommand({ Bucket: k.baldi, Delete: { Objects: objek } }))
+      let token: string | undefined
+      do {
+        const senarai = await s3.send(new ListObjectsV2Command({ Bucket: k.baldi, Prefix: `${awalan}/`, ContinuationToken: token }))
+        const objek = (senarai.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []))
+        if (objek.length) await s3.send(new DeleteObjectsCommand({ Bucket: k.baldi, Delete: { Objects: objek } }))
+        token = senarai.IsTruncated ? senarai.NextContinuationToken : undefined
+      } while (token)
     },
   }
+}
+
+function pelangganR2(k: Extract<Konfig['storan'], { jenis: 'r2' }>) {
+  return new S3Client({
+    region: 'auto',
+    endpoint: `https://${k.akaun}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId: k.kunci, secretAccessKey: k.rahsiaKunci },
+  })
 }
 
 export const binaStoran = (konfig: Konfig): Storan =>
