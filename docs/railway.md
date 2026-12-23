@@ -1,11 +1,10 @@
 # Deploying on Railway
 
-One Railway project, four services, all from this GitHub repo (`main`):
+One Railway project, four services (three from this GitHub repo, `main`), plus a Cloudflare R2 bucket for exported files:
 
 | Service | What it is | Config file path (service Settings) | Public domain |
 |---|---|---|---|
 | `MySQL` | Railway's MySQL database | — | no |
-| `Bucket` | Railway storage bucket for exported PDF/DOCX files | — | no |
 | `api` | Fastify API (`src/pelayan.ts`) | `/apps/api/railway.json` | yes |
 | `pekerja` | Worker: generation, PDF/DOCX export, email, payment sweep (`src/pekerja.ts`) | `/apps/api/railway.pekerja.json` | no |
 | `web` | Static Next.js export served by Caddy | `/apps/web/railway.json` | yes |
@@ -52,7 +51,7 @@ It is baked into the static files at build time, so after changing it, redeploy 
 
 ## First deploy, in order
 
-1. Create the project and add **MySQL** and a **Bucket**.
+1. Create the project and add **MySQL**. Create the R2 bucket and token in Cloudflare.
 2. Add `api` from the repo, set its config file path and variables, then deploy. Its pre-deploy step runs all migrations. Add the custom domain under Settings → Networking (Railway shows the DNS record to create).
 3. Load the curriculum once (and again whenever `data/kurikulum` changes), from the `api` service's shell (`railway ssh` with the Railway CLI, linked to the `api` service):
    ```
