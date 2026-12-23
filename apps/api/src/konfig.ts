@@ -55,11 +55,19 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
       if (!env[nama]) throw new Error(`${nama} is required in production (exports must be in R2, shared by the API and worker)`)
     }
   }
+  // Tanpa garis miring di hujung: urlApi membina pautan balik Google, urlWeb ialah asal CORS (mesti padan tepat).
+  const url = (nama: string, lalai: string) => {
+    const nilai = (env[nama] ?? (produksi ? '' : lalai)).trim().replace(/\/+$/, '')
+    if (produksi && !/^https:\/\/[^/]+$/.test(nilai)) throw new Error(`${nama} must be the public https address, e.g. https://example.up.railway.app`)
+    return nilai
+  }
+  const urlWeb = url('WEB_URL', 'http://localhost:3000')
+  const urlApi = url('API_URL', 'http://localhost:4000')
   return {
     pangkalan: env.DATABASE_URL ?? 'mysql://root:root@127.0.0.1:3307/bahancikgu',
     port: nombor('PORT', 4000),
-    urlWeb: env.WEB_URL ?? 'http://localhost:3000',
-    urlApi: env.API_URL ?? 'http://localhost:4000',
+    urlWeb,
+    urlApi,
     produksi,
     devLogin: !produksi && env.DEV_LOGIN === '1',
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { id: env.GOOGLE_CLIENT_ID, rahsia: env.GOOGLE_CLIENT_SECRET } : null,
