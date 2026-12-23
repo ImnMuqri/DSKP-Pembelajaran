@@ -6,10 +6,26 @@
 :{$PORT:8080} {
 	root * /srv
 	encode zstd gzip
-	header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
-	file_server
-	handle_errors {
-		rewrite * /404.html
+
+	# The API is served from this same address (/v1/*), passed through to the api service over
+	# Railway's private network. The browser then sees one site, so the session cookie is
+	# first-party: it works on iPhone, where third-party cookies are always blocked.
+	# API_UPSTREAM: the api service's private address and port, e.g. http://api.railway.internal:8080
+	handle /v1/* {
+		reverse_proxy {$API_UPSTREAM:http://api.railway.internal:8080}
+	}
+
+	handle {
+		header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
 		file_server
+	}
+
+	handle_errors {
+		# Errors from the pass-through (api down) keep their status, not the 404 page.
+		@laman not path /v1/*
+		handle @laman {
+			rewrite * /404.html
+			file_server
+		}
 	}
 }
