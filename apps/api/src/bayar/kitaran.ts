@@ -13,6 +13,12 @@ export const HARI_CUBA_SEMULA = 3
 export const HARI_PERINGATAN = 7
 /** Checkout kad yang dibuka dalam tempoh ini dianggap masih boleh dibayar: sapuan tidak mengecaj tempoh yang sama. */
 export const MINIT_CHECKOUT = 30
+/**
+ * Bayaran `menunggu` yang sudah ada belian CHIP disemak semula dengan CHIP selepas sekian minit (panggilan balik biasanya
+ * sudah tiba) dan sehingga sekian jam (selepas itu admin menyemaknya dengan POST admin/pembayaran/:id/semak).
+ */
+export const MINIT_SEMAK_AWAL = 5
+export const JAM_SEMAK = 48
 
 export interface KonteksSapuan {
   pool: Pool
@@ -27,6 +33,8 @@ export interface HasilSapuan {
   tamat: number
   luput: number
   peringatan: number
+  /** Bayaran yang panggilan baliknya tidak tiba, dipenuhi oleh sapuan selepas menyemak semula dengan CHIP. */
+  pulih: number
 }
 
 const kodRalat = (e: unknown) => (e as { code?: string })?.code ?? (e instanceof Error ? e.name : 'ralat')
@@ -43,7 +51,7 @@ export function produkPembaharuan(l: Baris): { produk: Produk; amaunSen: number;
  * dan langkah atau langganan yang gagal tidak menghentikan yang lain. `kini` boleh disuntik untuk ujian.
  */
 export async function sapuan(ktx: KonteksSapuan, kini: Date = new Date()): Promise<HasilSapuan> {
-  const hasil: HasilSapuan = { elaun: 0, caj: 0, gagal: 0, tamat: 0, luput: 0, peringatan: 0 }
+  const hasil: HasilSapuan = { elaun: 0, caj: 0, gagal: 0, tamat: 0, luput: 0, peringatan: 0, pulih: 0 }
   const langkah = async (nama: string, fn: () => Promise<void>) => {
     try {
       await fn()
@@ -57,6 +65,17 @@ export async function sapuan(ktx: KonteksSapuan, kini: Date = new Date()): Promi
     for (const l of senarai) await langkah(`${nama}:${l.id}`, () => fn(l))
   }
   const ids = (sql: string, nilai: unknown[]) => pilih(ktx.pool, sql, nilai)
+
+  await langkah('semak_chip', async () => {
+    // Panggilan balik yang tidak tiba (API terhenti, CHIP berhenti mencuba, kunci tandatangan salah): ambil semula belian
+    // daripada CHIP dan tunaikan melalui jalan yang sama dengan panggilan balik (semakan id, rujukan, amaun dan status;
+    // selamat diulang). Dahulu sebelum caj, supaya kad baharu yang sudah dibayar tidak dicaj lagi oleh token.
+    const sql = `SELECT id, chip_id FROM pembayaran WHERE status='menunggu' AND chip_id IS NOT NULL AND dicipta_pada <= ? AND dicipta_pada > ? ORDER BY id`
+    const baris = await ids(sql, [new Date(kini.getTime() - MINIT_SEMAK_AWAL * 60_000), new Date(kini.getTime() - JAM_SEMAK * 3600_000)])
+    await setiap('semak_chip', baris, async (b) => {
+      if ((await tunaikan(ktx, String(b.chip_id), kini)) === 'dibayar') hasil.pulih++
+    })
+  })
 
   await langkah('elaun', async () => {
     // Elaun bulan baharu dalam tempoh yang sudah dibayar sahaja (elaun_seterusnya < tamat_pada). Elaun tempoh auto yang baharu

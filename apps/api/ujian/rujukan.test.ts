@@ -237,6 +237,63 @@ describe('admin: pembayaran dan kantung', () => {
     expect(Number((await satu(pool, `SELECT baki FROM kantung WHERE kunci_unik=?`, [`elaun:${asal.langgananId}:0`]))!.baki)).toBe(30)
   })
 
+  /** Bayaran prabayar `bulan` bulan pada rantaian sedia ada, bermula pada indeks bulan `dari` (dari sauh). */
+  async function lanjutan(penggunaId: number, langgananId: number, j: Date, dari: number, bulan: 1 | 3 | 12) {
+    const h = await laksana(
+      pool,
+      `INSERT INTO pembayaran (pengguna_id, langganan_id, produk, jenis, jumlah_sen, status, mula_pada, tamat_pada, dibayar_pada) VALUES (?,?,?, 'pelan', 3990, 'dibayar', ?,?, NOW(3))`,
+      [penggunaId, langgananId, JSON.stringify({ jenis: 'pelan', pelan: 'cikgu_plus', cara: 'prabayar', bulan }), tambahBulan(j, dari), tambahBulan(j, dari + bulan)],
+    )
+    return h.insertId
+  }
+
+  it('pulang tempoh semasa yang diikuti tempoh lain yang dibayar: 409, tiada apa-apa diubah', async () => {
+    await masuk('ikut@x.my')
+    const p = await idPengguna('ikut@x.my')
+    const admin = await masuk('admin7@x.my')
+    await jadiAdmin('admin7@x.my')
+    const asal = await bayar(p, { jenis: 'pelan', pelan: 'cikgu_plus', cara: 'prabayar', bulan: 1 }, { mulaHari: -5 })
+    const j = new Date((await satu(pool, 'SELECT jangkar_pada j FROM langganan WHERE id=?', [asal.langgananId]))!.j)
+    await laksana(pool, `UPDATE langganan SET bulan_dibayar=4, tamat_pada=? WHERE id=?`, [tambahBulan(j, 4), asal.langgananId])
+    const kemudian = await lanjutan(p, asal.langgananId!, j, 1, 3)
+    const r = await app.inject({ method: 'POST', url: `/v1/admin/pembayaran/${asal.id}/pulang`, cookies: admin, payload: { nota: 'x' } })
+    expect(r.statusCode, r.body).toBe(409)
+    expect(r.json().ralat).toContain(`#${kemudian}`)
+    expect((await satu(pool, 'SELECT status FROM pembayaran WHERE id=?', [asal.id]))!.status).toBe('dibayar')
+    const l = (await satu(pool, 'SELECT * FROM langganan WHERE id=?', [asal.langgananId]))!
+    expect([l.status, Number(l.bulan_dibayar), l.pengasas]).toEqual(['aktif', 4, 1])
+    expect(Number((await satu(pool, `SELECT baki FROM kantung WHERE kunci_unik=?`, [`elaun:${asal.langgananId}:0`]))!.baki)).toBe(30)
+  })
+
+  it('pulang lanjutan di tengah: tempoh kemudian dianjak ke hadapan, dan pemulangan keduanya menggulung bulan yang betul', async () => {
+    await masuk('tengah@x.my')
+    const p = await idPengguna('tengah@x.my')
+    const admin = await masuk('admin8@x.my')
+    await jadiAdmin('admin8@x.my')
+    const asal = await bayar(p, { jenis: 'pelan', pelan: 'cikgu_plus', cara: 'prabayar', bulan: 1 }, { mulaHari: -5 })
+    const lid = asal.langgananId!
+    const j = new Date((await satu(pool, 'SELECT jangkar_pada j FROM langganan WHERE id=?', [lid]))!.j)
+    // Bulan 0 (asal), bulan 1–3 (tengah), bulan 4–15 (akhir, 12 bulan).
+    await laksana(pool, `UPDATE langganan SET bulan_dibayar=16, tamat_pada=? WHERE id=?`, [tambahBulan(j, 16), lid])
+    const tengah = await lanjutan(p, lid, j, 1, 3)
+    const akhir = await lanjutan(p, lid, j, 4, 12)
+    const pulang = (id: number) => app.inject({ method: 'POST', url: `/v1/admin/pembayaran/${id}/pulang`, cookies: admin, payload: { nota: 'x' } })
+
+    expect((await pulang(tengah)).statusCode).toBe(200)
+    let l = (await satu(pool, 'SELECT * FROM langganan WHERE id=?', [lid]))!
+    expect([l.status, Number(l.bulan_dibayar)]).toEqual(['aktif', 13])
+    expect(new Date(l.tamat_pada).getTime()).toBe(tambahBulan(j, 13).getTime())
+    const b = (await satu(pool, 'SELECT mula_pada, tamat_pada FROM pembayaran WHERE id=?', [akhir]))!
+    expect([new Date(b.mula_pada).getTime(), new Date(b.tamat_pada).getTime()]).toEqual([tambahBulan(j, 1).getTime(), tambahBulan(j, 13).getTime()])
+
+    expect((await pulang(akhir)).statusCode).toBe(200)
+    l = (await satu(pool, 'SELECT * FROM langganan WHERE id=?', [lid]))!
+    expect([l.status, Number(l.bulan_dibayar)]).toEqual(['aktif', 1])
+    expect(new Date(l.tamat_pada).getTime()).toBe(tambahBulan(j, 1).getTime())
+    // Bulan semasa yang dibayar oleh bayaran asal tidak disentuh.
+    expect(Number((await satu(pool, `SELECT baki FROM kantung WHERE kunci_unik=?`, [`elaun:${lid}:0`]))!.baki)).toBe(30)
+  })
+
   it('pulang: bayaran belum dibayar atau tiada ditolak', async () => {
     await masuk('t@x.my')
     const p = await idPengguna('t@x.my')
@@ -278,6 +335,30 @@ describe('admin: pembayaran dan kantung', () => {
     for (const salah of [{ pelan: 'tiada' }, { hargaSen: 0 }, { hargaSen: 9.5 }, { hargaSen: -1 }, { hadGuna: 0 }, { kod: '' }, { tamatPada: 'bukan-tarikh' }]) {
       expect((await app.inject({ method: 'POST', url: '/v1/admin/kod-promo', cookies: admin, payload: { ...baik, kod: 'LAIN', ...salah } })).statusCode, JSON.stringify(salah)).toBe(400)
     }
+  })
+
+  it('kod promo mesti ada tarikh tamat di masa hadapan, had guna, harga tidak melebihi harga katalog, dan pelan yang tersedia', async () => {
+    const admin = await masuk('admin9@x.my')
+    await jadiAdmin('admin9@x.my')
+    const baik = { kod: 'SEMAK', pelan: 'cikgu_plus', hargaSen: 1490, tamatPada: new Date(Date.now() + 30 * HARI).toISOString(), hadGuna: 10 }
+    const { tamatPada: _t, ...tanpaTamat } = baik
+    const { hadGuna: _h, ...tanpaHad } = baik
+    const hantar = (b: object) => app.inject({ method: 'POST', url: '/v1/admin/kod-promo', cookies: admin, payload: b })
+    for (const [nama, b] of [
+      ['tanpa tarikh tamat', tanpaTamat],
+      ['tarikh tamat null', { ...baik, tamatPada: null }],
+      ['tanpa had guna', tanpaHad],
+      ['had guna null', { ...baik, hadGuna: null }],
+      ['tarikh tamat sudah lepas', { ...baik, tamatPada: new Date(Date.now() - HARI).toISOString() }],
+      ['harga melebihi harga katalog', { ...baik, hargaSen: 14900 }],
+      ['pelan belum tersedia', { ...baik, pelan: 'ibu_bapa_plus', hargaSen: 100 }],
+    ] as const) {
+      const r = await hantar(b)
+      expect(r.statusCode, nama).toBe(400)
+    }
+    expect(await pilih(pool, 'SELECT 1 FROM kod_promo')).toHaveLength(0)
+    // Sama dengan harga katalog dibenarkan (had atas).
+    expect((await hantar(baik)).statusCode).toBe(200)
   })
 
   it('senarai bayaran: terbaru dahulu, berhalaman, dengan e-mel', async () => {

@@ -7,6 +7,7 @@ import { tambahBulan } from '../src/bayar/harga.ts'
 import { sapuan } from '../src/bayar/kitaran.ts'
 import { pintuPalsu } from '../src/bayar/palsu.ts'
 import { kait, tunaikan } from '../src/bayar/tunai.ts'
+import { catatPulang } from '../src/bayar/pulang.ts'
 import type { Konfig } from '../src/konfig.ts'
 import { laksana, pilih, satu } from '../src/db/pangkalan.ts'
 import { aplikasiUjian, kosongkanPengguna, sediaPangkalan } from './bantu.ts'
@@ -460,5 +461,147 @@ describe('peringatan dan pengasas', () => {
 it('langganan tanpa tarikh jatuh tempo tidak disentuh', async () => {
   const p = await pelanggan('tenang@contoh.my', AUTO)
   const h = await sapu(new Date(p.mula.getTime() + 2 * HARI))
-  expect(h).toEqual({ elaun: 0, caj: 0, gagal: 0, tamat: 0, luput: 0, peringatan: 0 })
+  expect(h).toEqual({ elaun: 0, caj: 0, gagal: 0, tamat: 0, luput: 0, peringatan: 0, pulih: 0 })
+})
+
+describe('pemulihan panggilan balik yang terlepas', () => {
+  const MINIT = 60_000
+  async function beliTanpaPanggilan(emel: string, produk: Produk = { jenis: 'pek' }) {
+    const { sesi } = await masuk(emel)
+    const r = await app.inject({ method: 'POST', url: '/v1/pembayaran', cookies: { sesi }, payload: { produk } })
+    expect(r.statusCode, r.body).toBe(200)
+    const id = r.json<{ id: number }>().id
+    return { sesi, id, chip: await chipId(id), pengguna: await idPengguna(emel) }
+  }
+  const statusBayar = async (id: number) => String((await satu(pool, 'SELECT status FROM pembayaran WHERE id=?', [id]))!.status)
+  const pek = (penggunaId: number) => pilih(pool, `SELECT * FROM kantung WHERE pengguna_id=? AND sumber='pek'`, [penggunaId])
+
+  it('sapuan memenuhi bayaran yang dibayar di CHIP tetapi panggilan baliknya tidak tiba, dalam tempoh semakan sahaja', async () => {
+    const b = await beliTanpaPanggilan('terlepas@contoh.my')
+    pintu.tanda(b.chip, 'paid')
+    const dapat = vi.spyOn(pintu, 'dapatBelian')
+    // Terlalu baharu: panggilan balik mungkin masih dalam perjalanan.
+    expect((await sapu(new Date(Date.now() + MINIT))).pulih).toBe(0)
+    // Terlalu lama: di luar tempoh semakan.
+    expect((await sapu(new Date(Date.now() + 49 * 60 * MINIT))).pulih).toBe(0)
+    expect(dapat).not.toHaveBeenCalled()
+    expect(await statusBayar(b.id)).toBe('menunggu')
+
+    const h = await sapu(new Date(Date.now() + 10 * MINIT))
+    expect(h.pulih).toBe(1)
+    expect(dapat).toHaveBeenCalledWith(b.chip)
+    expect(await statusBayar(b.id)).toBe('dibayar')
+    expect(await pek(b.pengguna)).toHaveLength(1)
+    // Berulang, atau panggilan balik yang tiba lewat: tiada apa-apa lagi.
+    expect((await sapu(new Date(Date.now() + 20 * MINIT))).pulih).toBe(0)
+    await panggilBalik(b.chip)
+    expect(await pek(b.pengguna)).toHaveLength(1)
+  })
+
+  it('sapuan tidak memberi apa-apa jika CHIP belum dibayar, dan satu ralat CHIP tidak menghentikan yang lain', async () => {
+    const belum = await beliTanpaPanggilan('belum@contoh.my')
+    const rosak = await beliTanpaPanggilan('rosak@contoh.my')
+    const baik = await beliTanpaPanggilan('baik@contoh.my')
+    pintu.tanda(baik.chip, 'paid')
+    const asal = pintu.dapatBelian.bind(pintu)
+    vi.spyOn(pintu, 'dapatBelian').mockImplementation(async (id) => {
+      if (id === rosak.chip) throw new Error('rangkaian')
+      return asal(id)
+    })
+    const h = await sapu(new Date(Date.now() + 10 * MINIT))
+    expect(h.pulih).toBe(1)
+    expect([await statusBayar(belum.id), await statusBayar(rosak.id), await statusBayar(baik.id)]).toEqual(['menunggu', 'menunggu', 'dibayar'])
+    expect(await pek(belum.pengguna)).toHaveLength(0)
+  })
+
+  it('admin boleh menyemak semula satu bayaran dengan CHIP', async () => {
+    const b = await beliTanpaPanggilan('semak@contoh.my')
+    const admin = await masuk('admin-semak@contoh.my')
+    await laksana(pool, `UPDATE pengguna SET peranan='admin' WHERE emel='admin-semak@contoh.my'`)
+    const semak = (id: number, sesi: string) => app.inject({ method: 'POST', url: `/v1/admin/pembayaran/${id}/semak`, cookies: { sesi } })
+    expect((await semak(b.id, b.sesi)).statusCode).toBe(403)
+    const r1 = await semak(b.id, admin.sesi)
+    expect(r1.statusCode, r1.body).toBe(200)
+    expect(r1.json()).toMatchObject({ id: b.id, status: 'menunggu' })
+    pintu.tanda(b.chip, 'paid')
+    const r2 = await semak(b.id, admin.sesi)
+    expect(r2.json()).toMatchObject({ id: b.id, status: 'dibayar' })
+    expect(await pek(b.pengguna)).toHaveLength(1)
+    expect((await semak(999999, admin.sesi)).statusCode).toBe(404)
+    const tanpa = await laksana(pool, `INSERT INTO pembayaran (pengguna_id, produk, jenis, jumlah_sen) VALUES (?, '{"jenis":"pek"}', 'pek', 2000)`, [b.pengguna])
+    expect((await semak(tanpa.insertId, admin.sesi)).statusCode).toBe(409)
+  })
+})
+
+describe('tempoh auto yang sudah berakhir tetapi belum disapu', () => {
+  it('masih semasa: tiada rantaian kedua, dan pas yang dibeli dalam jurang itu menutup auto supaya kad tidak dicaj', async () => {
+    const caj = vi.spyOn(pintu, 'caj')
+    const p = await pelanggan('jurang@contoh.my', AUTO)
+    // Tempoh berakhir sejam lalu; sapuan belum berjalan (pekerja terhenti, atau caj tergantung).
+    await laksana(pool, 'UPDATE langganan SET tamat_pada=? WHERE id=?', [new Date(Date.now() - 3600_000), p.langgananId])
+    expect(await langgananSemasa(pool, p.id)).toBeTruthy()
+    const me = (await app.inject({ method: 'GET', url: '/v1/auth/me', cookies: { sesi: p.sesi } })).json<{ pelan: RingkasanPelan | null }>()
+    expect(me.pelan).toMatchObject({ cara: 'auto', status: 'aktif' })
+    const lagi = await app.inject({ method: 'POST', url: '/v1/pembayaran', cookies: { sesi: p.sesi }, payload: { produk: AUTO } })
+    expect(lagi.statusCode).toBe(409)
+
+    await beliBayar(p.sesi, pas(1))
+    const hidup = () => langganan(p.id).then((s) => s.filter((l) => l.status !== 'tamat'))
+    expect(await hidup()).toHaveLength(1)
+    expect((await hidup())[0]).toMatchObject({ cara: 'prabayar', status: 'aktif' })
+    await sapu(new Date())
+    expect(caj).not.toHaveBeenCalled()
+    expect(await hidup()).toHaveLength(1)
+  })
+})
+
+describe('pemulangan dan auto-baharu', () => {
+  it('pulang semasa gagal_bayar: percubaan semula dibatalkan, kad tidak dicaj lagi', async () => {
+    const caj = vi.spyOn(pintu, 'caj')
+    const p = await pelanggan('pulanggagal@contoh.my', AUTO)
+    pintu.gagalkanCajSeterusnya()
+    await sapu(p.tamat)
+    expect((await l1(p.id)).status).toBe('gagal_bayar')
+    const asal = Number((await satu(pool, `SELECT id FROM pembayaran WHERE pengguna_id=? AND jenis='pelan'`, [p.id]))!.id)
+    const kini = new Date(p.tamat.getTime() + HARI)
+    await catatPulang(pool, asal, 'Pulang di CHIP', kini)
+    const l = await l1(p.id)
+    expect(l).toMatchObject({ status: 'batal', cuba_semula_pada: null })
+    expect(await langgananSemasa(pool, p.id, kini)).toBeNull()
+    await sapu(new Date(p.tamat.getTime() + 3 * HARI))
+    expect(caj).toHaveBeenCalledTimes(1)
+    expect((await l1(p.id)).status).toBe('tamat')
+  })
+
+  it('pulang bulan auto yang dibeli semasa pas: tempoh pas kekal, tiada caj apabila pas tamat', async () => {
+    const caj = vi.spyOn(pintu, 'caj')
+    const p = await pelanggan('pasauto@contoh.my', pas(1), new Date(tambahBulan(new Date(), -1).getTime() + 5 * HARI))
+    const tamatPas = p.tamat
+    const idAuto = await beliBayar(p.sesi, AUTO)
+    expect(await l1(p.id)).toMatchObject({ cara: 'auto', status: 'aktif', bulan_dibayar: 2 })
+    await catatPulang(pool, idAuto, 'Pulang di CHIP')
+    const l = await l1(p.id)
+    expect(l).toMatchObject({ status: 'batal', bulan_dibayar: 1 })
+    expect(new Date(l.tamat_pada).getTime()).toBe(tamatPas.getTime())
+    // Pas yang dibayar berasingan kekal sehingga tamat.
+    expect(await langgananSemasa(pool, p.id)).toBeTruthy()
+    await sapu(tamatPas)
+    await sapu(new Date(tamatPas.getTime() + 4 * HARI))
+    expect(caj).not.toHaveBeenCalled()
+    expect((await l1(p.id)).status).toBe('tamat')
+  })
+
+  it('pulang bayaran lama pada rantaian auto yang aktif membatalkan auto-baharu', async () => {
+    const caj = vi.spyOn(pintu, 'caj')
+    const p = await pelanggan('pulanglama@contoh.my', AUTO)
+    await sapu(p.tamat)
+    expect(caj).toHaveBeenCalledTimes(1)
+    const asal = Number((await satu(pool, `SELECT id FROM pembayaran WHERE pengguna_id=? AND jenis='pelan'`, [p.id]))!.id)
+    await catatPulang(pool, asal, 'Pulang bulan pertama', new Date(p.tamat.getTime() + HARI))
+    const l = await l1(p.id)
+    expect(l.status).toBe('batal')
+    expect(new Date(l.tamat_pada).getTime()).toBe(tambahBulan(p.mula, 2).getTime())
+    await sapu(tambahBulan(p.mula, 2))
+    expect(caj).toHaveBeenCalledTimes(1)
+  })
 })

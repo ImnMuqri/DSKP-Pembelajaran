@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { JENIS, PELAN, type Jenis, type Produk } from '@bahan/kongsi'
+import { JENIS, PELAN, hargaSen, type Jenis, type Produk } from '@bahan/kongsi'
 import { catatPulang } from '../bayar/pulang.ts'
+import { tunaikan } from '../bayar/tunai.ts'
 import { beriKantung } from '../lejar.ts'
 import { json, laksana, pilih, satu } from '../db/pangkalan.ts'
 import { muatDokumen } from '../dokumen.ts'
@@ -100,19 +101,39 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
     return catatPulang(pool, id, nota)
   })
 
+  // Panggilan balik tidak tiba: ambil semula belian daripada CHIP dan tunaikan melalui jalan panggilan balik (semakan id,
+  // rujukan, amaun dan status; selamat diulang). Tidak pernah memberi apa-apa tanpa belian CHIP yang dibayar.
+  app.post<{ Params: { id: string } }>('/v1/admin/pembayaran/:id/semak', async (req) => {
+    perluAdmin(req)
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params)
+    const b = await satu(pool, 'SELECT chip_id FROM pembayaran WHERE id=?', [id])
+    if (!b) throw new RalatHttp(404, 'Bayaran tidak dijumpai.')
+    if (!b.chip_id) throw new RalatHttp(409, 'Bayaran ini tiada belian CHIP untuk disemak.')
+    await tunaikan(ktx, String(b.chip_id))
+    const s = (await satu(pool, 'SELECT status FROM pembayaran WHERE id=?', [id]))!
+    return { id, status: s.status as string }
+  })
+
   app.post('/v1/admin/kod-promo', async (req, reply) => {
     perluAdmin(req)
     const b = z.object({
       kod: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/),
       pelan: z.enum(Object.keys(PELAN) as [keyof typeof PELAN, ...(keyof typeof PELAN)[]]),
       hargaSen: z.number().int().positive(),
-      tamatPada: z.iso.datetime().nullable().optional(),
-      hadGuna: z.number().int().positive().nullable().optional(),
+      // Spesifikasi: setiap kod ada tarikh tamat dan had guna.
+      tamatPada: z.iso.datetime(),
+      hadGuna: z.number().int().positive(),
     }).strict().parse(req.body)
+    const pelan = PELAN[b.pelan]
+    if (!pelan.tersedia) throw new RalatHttp(400, `${pelan.nama} belum tersedia.`)
+    // Had atas: harga katalog bulanan pelan itu (versi semasa), supaya salah taip tidak mengecaj guru lebih daripada harga biasa.
+    const katalog = hargaSen({ jenis: 'pelan', pelan: b.pelan, cara: 'auto' })
+    if (b.hargaSen > katalog) throw new RalatHttp(400, `Harga promo tidak boleh melebihi harga biasa RM${(katalog / 100).toFixed(2)}.`)
+    if (new Date(b.tamatPada).getTime() <= Date.now()) throw new RalatHttp(400, 'Tarikh tamat mesti pada masa hadapan.')
     const kod = b.kod.toUpperCase()
     try {
       const h = await laksana(pool, 'INSERT INTO kod_promo (kod, pelan, harga_bulan_pertama_sen, tamat_pada, had_guna) VALUES (?,?,?,?,?)', [
-        kod, b.pelan, b.hargaSen, b.tamatPada ? new Date(b.tamatPada) : null, b.hadGuna ?? null,
+        kod, b.pelan, b.hargaSen, new Date(b.tamatPada), b.hadGuna,
       ])
       return reply.send({ id: h.insertId, kod })
     } catch (e) {

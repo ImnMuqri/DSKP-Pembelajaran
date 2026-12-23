@@ -4,8 +4,10 @@ import { satu, type Baris, type Sambungan } from '../db/pangkalan.ts'
 /**
  * Syarat SQL (satu `?` untuk masa kini) bagi langganan yang masih memberi faedah: aktif atau dibatalkan dan belum tamat
  * tempoh, atau gagal bayar (tempoh bertangguh: faedah kekal sehingga percubaan semula berjaya atau langganan tamat).
+ * Auto yang masih `aktif` kekal semasa walaupun tempohnya sudah lepas: sapuan belum mengecajnya (pekerja terhenti, atau caj
+ * tergantung) dan masih akan mengecajnya. Jika tidak, pembelian dalam jurang itu memulakan rantaian kedua dan kad dicaj dua kali.
  */
-export const SYARAT_SEMASA = `((status IN ('aktif','batal') AND tamat_pada > ?) OR status = 'gagal_bayar')`
+export const SYARAT_SEMASA = `((status IN ('aktif','batal') AND tamat_pada > ?) OR status = 'gagal_bayar' OR (status = 'aktif' AND cara = 'auto'))`
 
 /** Langganan yang masih memberi faedah (lihat SYARAT_SEMASA). Jika ada lebih daripada satu, yang paling lewat tamat dipilih. */
 export async function langgananSemasa(db: Sambungan, penggunaId: number, kini: Date = new Date()): Promise<Baris | null> {

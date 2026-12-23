@@ -13,6 +13,8 @@ export interface Harga {
   /** Harga pengasas terpakai: pengguna ini pengasas dan rantaiannya berterusan. */
   pengasas: boolean
   mulaPada: Date
+  /** Hujung tempoh pertama yang dibayar, sama seperti yang ditetapkan oleh pemenuhan (null bagi pek). Bagi auto: caj seterusnya. */
+  tamatPada: Date | null
   promoId: number | null
   nota: string | null
 }
@@ -47,7 +49,7 @@ export function tarikhBM(d: Date): string {
 export async function hargakan(db: Sambungan, penggunaId: number, p: Produk, kodPromo?: string, kini: Date = new Date()): Promise<Harga> {
   if (p.jenis === 'pek') {
     if (kodPromo) throw new RalatHttp(409, 'Kod promo hanya untuk langganan bulanan auto-baharu.')
-    return { amaunSen: PEK.hargaSen, versiHarga: VERSI_HARGA_PELANCARAN, pengasas: false, mulaPada: kini, promoId: null, nota: null }
+    return { amaunSen: PEK.hargaSen, versiHarga: VERSI_HARGA_PELANCARAN, pengasas: false, mulaPada: kini, tamatPada: null, promoId: null, nota: null }
   }
   if (!PELAN[p.pelan].tersedia) throw new RalatHttp(409, `${PELAN[p.pelan].nama} belum tersedia.`)
 
@@ -58,23 +60,30 @@ export async function hargakan(db: Sambungan, penggunaId: number, p: Produk, kod
   const pengasas = Boolean(semasa?.pengasas)
   const versiHarga = pengasas && semasa!.versi_harga && PELAN[p.pelan].harga[semasa!.versi_harga] ? (semasa!.versi_harga as string) : VERSI_HARGA_PELANCARAN
 
+  const bulan = p.cara === 'auto' ? 1 : p.bulan
   let mulaPada = kini
+  let tamatPada = tambahBulan(kini, bulan)
   let nota: string | null = null
   if (semasa) {
     const tamat = new Date(semasa.tamat_pada)
+    // Sama seperti lunaskan: tempoh yang belum tamat disambung dari sauhnya; yang sudah lepas (belum disapu) ditutup dan
+    // pembelian ini bermula sekarang.
+    if (tamat > kini) {
+      mulaPada = tamat
+      tamatPada = tambahBulan(new Date(semasa.jangkar_pada), Number(semasa.bulan_dibayar) + bulan)
+    }
     if (p.cara === 'auto') {
       if (semasa.status === 'gagal_bayar') throw new RalatHttp(409, 'Bayaran bulanan anda gagal. Kemas kini kad di Pelan saya untuk menyambung.')
       if (semasa.cara === 'auto' && semasa.status !== 'batal') throw new RalatHttp(409, 'Anda sudah melanggan bulanan.')
       if (semasa.cara === 'prabayar' && tamat.getTime() - kini.getTime() > HARI_AUTO_AWAL * HARI) {
         throw new RalatHttp(409, `Langganan bulanan boleh dimulakan dalam ${HARI_AUTO_AWAL} hari terakhir pas anda sahaja.`)
       }
-      nota = `Bermula ${tarikhBM(tamat)}.`
+      nota = `Bermula ${tarikhBM(mulaPada)}.`
     } else {
       nota = semasa.cara === 'auto' && semasa.status !== 'batal'
-        ? `Auto-baharu akan dihentikan. Pas bermula ${tarikhBM(tamat)}.`
-        : `Bermula ${tarikhBM(tamat)}.`
+        ? `Auto-baharu akan dihentikan. Pas bermula ${tarikhBM(mulaPada)}.`
+        : `Bermula ${tarikhBM(mulaPada)}.`
     }
-    if (tamat > kini) mulaPada = tamat
   }
 
   let amaunSen = hargaSen(p, versiHarga)
@@ -97,5 +106,5 @@ export async function hargakan(db: Sambungan, penggunaId: number, p: Produk, kod
     amaunSen = Number(k.harga_bulan_pertama_sen)
     promoId = Number(k.id)
   }
-  return { amaunSen, versiHarga, pengasas, mulaPada, promoId, nota }
+  return { amaunSen, versiHarga, pengasas, mulaPada, tamatPada, promoId, nota }
 }

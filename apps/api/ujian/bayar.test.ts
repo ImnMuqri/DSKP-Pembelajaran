@@ -372,6 +372,68 @@ describe('rantaian langganan', () => {
   })
 })
 
+describe('sebut harga sebelum bayar', () => {
+  type Sebut = { amaunSen: number; mulaPada: string; nota: string | null; seterusnyaSen: number | null; seterusnyaPada: string | null }
+  const sebut = (sesi: string | undefined, produk: Produk, kodPromo?: string) =>
+    app.inject({ method: 'POST', url: '/v1/pembayaran/sebut-harga', ...(sesi ? { cookies: { sesi } } : {}), payload: { produk, ...(kodPromo ? { kodPromo } : {}) } })
+
+  it('harga, promo, tarikh mula dan caj seterusnya sama dengan yang akan dicaj, tanpa mencipta bayaran', async () => {
+    await laksana(pool, `INSERT INTO kod_promo (kod, pelan, harga_bulan_pertama_sen, tamat_pada, had_guna) VALUES ('GURU1', 'cikgu_plus', 100, NOW(3) + INTERVAL 30 DAY, 100)`)
+    const { sesi } = await masuk('sebut@contoh.my')
+    const p = await idPengguna('sebut@contoh.my')
+    expect((await sebut(undefined, AUTO)).statusCode).toBe(401)
+
+    const sebelum = Date.now()
+    const a = await sebut(sesi, AUTO)
+    expect(a.statusCode, a.body).toBe(200)
+    const qa = a.json<Sebut>()
+    expect(qa).toMatchObject({ amaunSen: 1490, seterusnyaSen: 1490, nota: null })
+    expect(new Date(qa.mulaPada).getTime()).toBeGreaterThanOrEqual(sebelum - 1000)
+    expect(new Date(qa.seterusnyaPada!).getTime()).toBe(tambahBulan(new Date(qa.mulaPada), 1).getTime())
+
+    const promo = (await sebut(sesi, AUTO, 'guru1')).json<Sebut>()
+    expect(promo).toMatchObject({ amaunSen: 100, seterusnyaSen: 1490 })
+    const salah = await sebut(sesi, AUTO, 'TIADA')
+    expect(salah.statusCode).toBe(409)
+    expect(salah.json().ralat).toContain('promo')
+    expect((await sebut(sesi, pas(3))).json<Sebut>()).toMatchObject({ amaunSen: 3990, seterusnyaSen: null, seterusnyaPada: null })
+    expect((await sebut(sesi, PEK)).json<Sebut>()).toMatchObject({ amaunSen: 2000, seterusnyaSen: null })
+    expect(await pilih(pool, 'SELECT id FROM pembayaran WHERE pengguna_id=?', [p])).toHaveLength(0)
+
+    // Auto aktif: pas prabayar menghentikan auto-baharu dan bermula pada hujung tempoh; notis itu dipaparkan sebelum bayar.
+    await beliBayar(sesi, AUTO)
+    const [l] = await langganan(p)
+    const qp = (await sebut(sesi, pas(1))).json<Sebut>()
+    expect(qp.nota).toContain('Auto-baharu akan dihentikan')
+    expect(new Date(qp.mulaPada).getTime()).toBe(new Date(l!.tamat_pada).getTime())
+    expect((await sebut(sesi, AUTO)).statusCode).toBe(409)
+  })
+
+  it('checkout promo yang belum selesai: sebut harga sama dengan checkout itu (kembali dari CHIP), bukan 409', async () => {
+    await laksana(pool, `INSERT INTO kod_promo (kod, pelan, harga_bulan_pertama_sen, tamat_pada, had_guna) VALUES ('GURU2', 'cikgu_plus', 100, NOW(3) + INTERVAL 30 DAY, 100)`)
+    const { sesi } = await masuk('sebutsama@contoh.my')
+    const r = await beli(sesi, AUTO, 'GURU2')
+    expect(r.statusCode, r.body).toBe(200)
+    const q = await sebut(sesi, AUTO, 'GURU2')
+    expect(q.statusCode, q.body).toBe(200)
+    expect(q.json<Sebut>()).toMatchObject({ amaunSen: 100, seterusnyaSen: 1490 })
+    // Butang yang sama memulangkan checkout itu.
+    expect((await beli(sesi, AUTO, 'GURU2')).json()).toEqual(r.json())
+  })
+
+  it('auto semasa pas: bulan pertama bermula pada tamat pas, caj seterusnya sebulan selepas itu', async () => {
+    const { sesi } = await masuk('sebutpas@contoh.my')
+    const p = await idPengguna('sebutpas@contoh.my')
+    const lid = await sediaLangganan(p, { cara: 'prabayar', tamatDalamHari: 5 })
+    const l = (await satu(pool, 'SELECT tamat_pada, jangkar_pada FROM langganan WHERE id=?', [lid]))!
+    const q = (await sebut(sesi, AUTO)).json<Sebut>()
+    expect(new Date(q.mulaPada).getTime()).toBe(new Date(l.tamat_pada).getTime())
+    // Sama dengan tarikh tamat yang akan ditetapkan semasa pemenuhan (dikira daripada sauh rantaian).
+    expect(new Date(q.seterusnyaPada!).getTime()).toBe(tambahBulan(new Date(l.jangkar_pada), 2).getTime())
+    expect(q.nota).toContain('Bermula')
+  })
+})
+
 describe('resit dan panggilan balik', () => {
   it('resit hanya untuk pemilik atau admin', async () => {
     const { sesi } = await masuk('resit@contoh.my', 'Cikgu Resit')

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { HAD_PENGASAS, PEK, PELAN, ELAUN_BULANAN, SkemaProduk, VERSI_HARGA_PELANCARAN, labelProduk, type Produk } from '@bahan/kongsi'
+import { HAD_PENGASAS, PEK, PELAN, ELAUN_BULANAN, SkemaProduk, VERSI_HARGA_PELANCARAN, hargaSen, labelProduk, type Produk } from '@bahan/kongsi'
 import { langgananSemasa, ringkasanPelan } from '../bayar/akaun.ts'
 import { hargakan, tarikhBM } from '../bayar/harga.ts'
 import type { PintuBayar } from '../bayar/pintu.ts'
@@ -96,18 +96,22 @@ export function laluanBayar(app: FastifyInstance, ktx: Konteks) {
     }
   }
 
+  /** Checkout yang sama (produk, promo) yang belum dibayar dan masih baharu: dipulangkan semula, bukan dicipta baharu. */
+  const checkoutSama = (c: Sambungan, penggunaId: number, produk: Produk, kod: string | undefined) =>
+    satu(
+      c,
+      `SELECT id, respons_chip, jumlah_sen FROM pembayaran WHERE pengguna_id=? AND status='menunggu' AND chip_id IS NOT NULL
+        AND produk = CAST(? AS JSON) AND kod_promo <=> ? AND dicipta_pada > NOW(3) - INTERVAL ? MINUTE ORDER BY id DESC LIMIT 1`,
+      [penggunaId, JSON.stringify(produk), kod ?? null, MINIT_SEMULA],
+    )
+
   app.post('/v1/pembayaran', async (req) => {
     const p = perluSesi(req)
     const { produk, kodPromo } = SkemaBeli.parse(req.body)
     const kod = kodPromo?.toUpperCase()
     // Klik dua kali: satu permintaan pada satu masa bagi setiap pengguna, supaya yang kedua nampak checkout yang pertama.
     return denganKunci(p.id, async (c) => {
-      const sama = await satu(
-        c,
-        `SELECT id, respons_chip FROM pembayaran WHERE pengguna_id=? AND status='menunggu' AND chip_id IS NOT NULL
-          AND produk = CAST(? AS JSON) AND kod_promo <=> ? AND dicipta_pada > NOW(3) - INTERVAL ? MINUTE ORDER BY id DESC LIMIT 1`,
-        [p.id, JSON.stringify(produk), kod ?? null, MINIT_SEMULA],
-      )
+      const sama = await checkoutSama(c, p.id, produk, kod)
       const urlSama = sama && json<{ urlBayar?: string }>(sama.respons_chip)?.urlBayar
       if (sama && urlSama) return { id: Number(sama.id), urlBayar: urlSama }
 
@@ -121,6 +125,26 @@ export function laluanBayar(app: FastifyInstance, ktx: Konteks) {
         amaunSen: harga.amaunSen, emel: p.emel, produk, simpanKad: produk.jenis === 'pelan' && produk.cara === 'auto',
       })
     })
+  })
+
+  /**
+   * Sebut harga tanpa kesan sampingan: harga yang akan dicaj (termasuk promo), bila tempoh bermula, notis rantaian (cth.
+   * auto-baharu dihentikan), dan bagi auto, caj seterusnya. Peraturan dan ralat 409 sama dengan POST /v1/pembayaran.
+   */
+  app.post('/v1/pembayaran/sebut-harga', async (req) => {
+    const p = perluSesi(req)
+    const { produk, kodPromo } = SkemaBeli.parse(req.body)
+    const kod = kodPromo?.toUpperCase()
+    // Kembali daripada checkout promo yang belum selesai: POST /v1/pembayaran memulangkan checkout itu, jadi sebut harganya
+    // (semakan promo kini akan menolaknya sebagai "belum selesai"). Tarikh dikira tanpa promo; promo tidak mengubahnya.
+    const sama = kod ? await checkoutSama(pool, p.id, produk, kod) : undefined
+    const h = await hargakan(pool, p.id, produk, sama ? undefined : kod)
+    const auto = produk.jenis === 'pelan' && produk.cara === 'auto'
+    return {
+      amaunSen: sama ? Number(sama.jumlah_sen) : h.amaunSen, mulaPada: h.mulaPada.toISOString(), nota: h.nota,
+      seterusnyaSen: auto ? hargaSen(produk, h.versiHarga) : null,
+      seterusnyaPada: auto && h.tamatPada ? h.tamatPada.toISOString() : null,
+    }
   })
 
   /** Langganan bulanan auto yang belum tamat (termasuk yang lepas tempoh tetapi belum disapu). */
@@ -225,6 +249,16 @@ ${b.kaedah ? baris('Kaedah', esc(b.kaedah)) : ''}
       const mentah = req.body as Buffer
       const tanda = req.headers['x-signature']
       if (!Buffer.isBuffer(mentah) || !ktx.pintu.sahkanPanggilan(mentah, typeof tanda === 'string' ? tanda : undefined)) {
+        // Hanya id CHIP (jika berbentuk id) dilog: badan tidak dipercayai dan boleh memuatkan e-mel. Sapuan pekerja masih
+        // memenuhi bayaran ini dengan menyemak semula CHIP.
+        let chipId: string | undefined
+        try {
+          const i = Buffer.isBuffer(mentah) ? (JSON.parse(mentah.toString('utf8')) as { id?: unknown })?.id : undefined
+          if (typeof i === 'string' && /^[\w-]{1,64}$/.test(i)) chipId = i
+        } catch {
+          chipId = undefined
+        }
+        req.log.warn({ chipId }, 'Tandatangan panggilan balik CHIP tidak sah')
         throw new RalatHttp(401, 'Tandatangan tidak sah.')
       }
       let id: unknown

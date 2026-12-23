@@ -28,9 +28,14 @@ const ringkasan = async (pool: Pool | import('mysql2/promise').PoolConnection, i
  * pengasas (nombor tidak diguna semula). Set yang sudah digunakan tidak ditarik balik. Selamat diulang: panggilan kedua
  * tidak mengubah apa-apa dan memulangkan keputusan yang sama.
  *
- * Tempoh yang dibayar: jika ia tempoh semasa, langganan menjadi `tamat` sekarang (pas yang dipulangkan tidak memberi elaun
- * lagi); jika ia lanjutan masa depan, `bulan_dibayar` dan `tamat_pada` digulung semula sebanyak bulannya dan tempoh semasa
- * diteruskan.
+ * Tempoh yang dibayar (hanya masa bayaran ini dibuang; masa lain yang dibayar berasingan kekal):
+ * - tempoh semasa: langganan menjadi `tamat` sekarang (pas yang dipulangkan tidak memberi elaun lagi). Jika tempoh lain yang
+ *   dibayar berasingan menyusul selepasnya, 409: rantaian tidak boleh berlubang, jadi admin memulangkan bayaran itu dahulu;
+ * - lanjutan masa depan: bulannya dibuang daripada rantaian, dan tempoh berbayar yang menyusul dianjak ke hadapan untuk menutup
+ *   jurang (belum ada elaun bagi bulan masa depan, jadi indeks elaun kekal sejajar dengan tarikh bayaran);
+ * - tempoh yang sudah berlalu: tiada perubahan masa.
+ * Pemulangan pada rantaian auto sentiasa membatalkan auto-baharu dan percubaan semula (`batal`): kad pelanggan yang dipulangkan
+ * wangnya tidak dicaj lagi. Faedah tempoh berbayar yang tinggal berjalan hingga tamat.
  */
 export async function catatPulang(pool: Pool, id: number, nota: string, kini: Date = new Date()): Promise<HasilPulang> {
   return cubaSemulaBuntu(() =>
@@ -68,16 +73,44 @@ export async function catatPulang(pool: Pool, id: number, nota: string, kini: Da
         }
       }
 
-      if (l && produk.jenis === 'pelan') {
+      if (l && produk.jenis === 'pelan' && l.status !== 'tamat') {
         const mula = p.mula_pada ? new Date(p.mula_pada) : null
         const tamat = p.tamat_pada ? new Date(p.tamat_pada) : null
+        const jangkar = new Date(l.jangkar_pada)
+        // Tempoh berbayar lain pada rantaian ini yang bermula selepas tempoh bayaran ini.
+        const kemudian = tamat
+          ? await pilih(
+            c,
+            `SELECT id, mula_pada, tamat_pada FROM pembayaran WHERE langganan_id=? AND id<>? AND status='dibayar' AND mula_pada >= ? ORDER BY mula_pada, id FOR UPDATE`,
+            [l.id, id, tamat],
+          )
+          : []
         if (mula && mula.getTime() > kini.getTime()) {
-          // Lanjutan masa depan: gulung semula bulannya; tempoh semasa terus berjalan.
+          // Lanjutan masa depan: buang bulannya, dan anjak tempoh yang menyusul ke hadapan supaya rantaian kekal berterusan.
           const baru = Math.max(0, Number(l.bulan_dibayar) - bulan)
-          await laksana(c, 'UPDATE langganan SET bulan_dibayar=?, tamat_pada=? WHERE id=?', [baru, tambahBulan(new Date(l.jangkar_pada), baru), l.id])
-        } else if (tamat && tamat.getTime() > kini.getTime() && l.status !== 'tamat') {
+          for (const k of kemudian) {
+            const dari = indeksBulan(jangkar, new Date(k.mula_pada))
+            const hingga = indeksBulan(jangkar, new Date(k.tamat_pada))
+            if (dari < bulan || hingga < dari) {
+              throw new RalatHttp(409, `Tempoh bayaran #${k.id} tidak sejajar dengan rantaian ini. Pulangkan bayaran #${k.id} dahulu.`)
+            }
+            await laksana(c, 'UPDATE pembayaran SET mula_pada=?, tamat_pada=? WHERE id=?', [tambahBulan(jangkar, dari - bulan), tambahBulan(jangkar, hingga - bulan), k.id])
+          }
+          await laksana(c, 'UPDATE langganan SET bulan_dibayar=?, tamat_pada=? WHERE id=?', [baru, tambahBulan(jangkar, baru), l.id])
+        } else if (tamat && tamat.getTime() > kini.getTime()) {
+          // Tempoh semasa: tamat sekarang. Masa lain yang dibayar berasingan tidak boleh hilang tanpa dipulangkan.
+          if (kemudian.length) {
+            const senarai = kemudian.map((k) => `#${k.id}`).join(', ')
+            throw new RalatHttp(409, `Tempoh berbayar lain (${senarai}) menyusul selepas tempoh ini. Pulangkan bayaran terkini rantaian ini dahulu (#${kemudian.at(-1)!.id}).`)
+          }
           await laksana(c, `UPDATE langganan SET status='tamat', cuba_semula_pada=NULL WHERE id=?`, [l.id])
         }
+        // Auto-baharu dan percubaan semula dibatalkan: tiada caj lagi pada kad yang wangnya dipulangkan.
+        await laksana(
+          c,
+          `UPDATE langganan SET status='batal', dibatalkan_pada=?, cuba_semula_pada=NULL WHERE id=? AND cara='auto' AND status IN ('aktif','gagal_bayar')`,
+          [kini, l.id],
+        )
       }
       // Pengasas hilang selama-lamanya: baris `pengasas` kekal supaya nombor tidak diguna semula dan baki tempat tidak naik.
       await laksana(c, 'UPDATE langganan SET pengasas=FALSE, harga_kunci_sen=NULL WHERE pengguna_id=?', [penggunaId])
