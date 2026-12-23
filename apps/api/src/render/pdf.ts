@@ -32,7 +32,8 @@ export class PemaparPdf {
       if (p?.isConnected()) return p
       if (this.pelayar === sedia) this.pelayar = null
     }
-    this.pelayar ??= chromium.launch({ args: ['--font-render-hinting=none'] })
+    // --disable-dev-shm-usage: dalam bekas (Railway), /dev/shm kecil (64 MB lazimnya); Chromium guna /tmp dan tidak ranap.
+    this.pelayar ??= chromium.launch({ args: ['--font-render-hinting=none', '--disable-dev-shm-usage'] })
     return this.pelayar
   }
 
