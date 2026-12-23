@@ -29,14 +29,35 @@
  * - `caj` menerima e-mel pelanggan daripada pemanggil (tidak membaca semula belian token); belian caj diberi `success_callback`.
  * - Bentuk tepat mesej ralat CHIP: kami hanya memasukkan badan balasan mentah (dipotong) dalam mesej ralat.
  */
-import { constants, createPublicKey, createVerify } from 'node:crypto'
+import { constants, createPublicKey, createVerify, type KeyObject } from 'node:crypto'
 import { RalatCaj, type BelianChip, type PintuBayar } from './pintu.ts'
 
 export { RalatCaj }
 
 const PANGKALAN = 'https://gate.chip-in.asia/api/v1'
 
-export function chip(k: { brandId: string; rahsia: string; kunciAwam: string }, f: typeof fetch = fetch): PintuBayar {
+/** Kunci awam CHIP (PEM) yang boleh digunakan, atau null jika rosak. */
+export function kunciAwamSah(pem: string): KeyObject | null {
+  try {
+    return createPublicKey(pem)
+  } catch {
+    return null
+  }
+}
+
+const RALAT_KUNCI = 'CHIP_PUBLIC_KEY tidak sah (bukan kunci awam PEM): tandatangan panggilan balik CHIP tidak dapat disemak dan setiap panggilan balik ditolak.'
+
+/**
+ * `log` menerima ralat konfigurasi. Kunci awam dihurai sekali di sini: dalam produksi bacaKonfig sudah enggan bermula dengan kunci
+ * yang rosak; di tempat lain ia dilog semasa bermula dan pada setiap panggilan balik, bukan ditolak senyap.
+ */
+export function chip(
+  k: { brandId: string; rahsia: string; kunciAwam: string },
+  f: typeof fetch = fetch,
+  log: { error(o: object, m?: string): void } = { error: (o, m) => console.error(JSON.stringify({ tahap: 'ralat', m, ...o })) },
+): PintuBayar {
+  const kunci = kunciAwamSah(k.kunciAwam)
+  if (!kunci) log.error({ kod: 'chip_public_key' }, RALAT_KUNCI)
   async function panggil(kaedah: 'GET' | 'POST', laluan: string, badan?: unknown): Promise<any> {
     const res = await f(`${PANGKALAN}${laluan}`, {
       method: kaedah,
@@ -97,9 +118,12 @@ export function chip(k: { brandId: string; rahsia: string; kunciAwam: string }, 
       }
     },
     sahkanPanggilan(badanMentah, tandatangan) {
+      if (!kunci) {
+        log.error({ kod: 'chip_public_key' }, RALAT_KUNCI)
+        return false
+      }
       if (!tandatangan) return false
       try {
-        const kunci = createPublicKey(k.kunciAwam)
         return createVerify('RSA-SHA256').update(badanMentah).verify({ key: kunci, padding: constants.RSA_PKCS1_PADDING }, Buffer.from(tandatangan, 'base64'))
       } catch {
         return false

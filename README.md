@@ -36,13 +36,13 @@ Pelan berbayar (Cikgu Plus bulanan atau prabayar) dan pek kredit dibayar melalui
 | Pemboleh ubah | Fungsi |
 |---|---|
 | `CHIP_BRAND_ID`, `CHIP_SECRET_KEY` | Akaun CHIP untuk mencipta bayaran dan mengecaj kad tersimpan |
-| `CHIP_PUBLIC_KEY` | Kunci awam syarikat (PEM) untuk mengesahkan tandatangan panggilan balik CHIP |
+| `CHIP_PUBLIC_KEY` | Kunci awam CHIP (PEM) untuk mengesahkan tandatangan panggilan balik: hasil `GET /public_key/` (bukan kunci webhook) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Akaun Resend dan alamat penghantar (domain mesti disahkan di Resend) |
 | `BUSINESS_NAME`, `BUSINESS_SSM` | Butiran perniagaan pada resit |
 | `EMAIL_CONCURRENCY` | Bilangan e-mel serentak oleh pekerja (lalai 2) |
 | `DAILY_LIMIT` | Had keselamatan harian (lalai 15 mata sehari, semua pelan) |
 
-Persediaan CHIP: cipta akaun di CHIP, salin Brand ID dan Secret Key, dan daftarkan `<API_URL>/v1/chip/callback` sebagai URL panggilan balik. Persediaan Resend: cipta akaun, sahkan domain penghantar, dan cipta kunci API.
+Persediaan CHIP: cipta akaun di CHIP, salin Brand ID dan Secret Key, kemudian ambil kunci awam dengan `GET https://gate.chip-in.asia/api/v1/public_key/` (pengepala `Authorization: Bearer <Secret Key>`) dan simpan PEM itu sebagai `CHIP_PUBLIC_KEY` (pemisah baris sebagai `\n` dalam `.env`). Jangan daftarkan webhook di CHIP: setiap belian menghantar URL panggilan baliknya sendiri (`<API_URL>/v1/chip/callback`, sebagai `success_callback`), dan webhook CHIP ditandatangani dengan kunci lain, jadi penghantarannya akan ditolak. Dalam produksi API enggan bermula jika `CHIP_PUBLIC_KEY` bukan kunci PEM yang sah; di luar produksi ralat itu dilog. Jika panggilan balik tidak tiba, pekerja menyemak semula bayaran yang masih menunggu dengan CHIP (5 minit hingga 48 jam selepas dicipta), dan admin boleh menekan "Semak CHIP" pada bayaran itu. Persediaan Resend: cipta akaun, sahkan domain penghantar, dan cipta kunci API.
 
 Tanpa kunci CHIP, di luar produksi, pintu bayar palsu digunakan: butang "Bayar" pada halaman pembayaran palsu menandakan bayaran berjaya, jadi seluruh aliran berjalan secara tempatan. Di luar produksi, tanpa `RESEND_API_KEY`, e-mel hanya ditulis ke log. Dalam produksi, API enggan bermula tanpa `CHIP_BRAND_ID`, `CHIP_SECRET_KEY`, `CHIP_PUBLIC_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `BUSINESS_NAME` dan `BUSINESS_SSM`.
 

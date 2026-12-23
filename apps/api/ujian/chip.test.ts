@@ -119,11 +119,36 @@ describe('pintuPalsu', () => {
 
 describe('konfig pembayaran', () => {
   it('konfig produksi tanpa kunci CHIP gagal bermula', () => {
-    const asas = { NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: 'k', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '123' }
-    expect(bacaKonfig(asas).chip).toEqual({ brandId: 'b', rahsia: 's', kunciAwam: 'k' })
+    const asas = { NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: kunciAwam, RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '123' }
+    expect(bacaKonfig(asas).chip).toEqual({ brandId: 'b', rahsia: 's', kunciAwam })
     for (const nama of ['CHIP_BRAND_ID', 'CHIP_SECRET_KEY', 'CHIP_PUBLIC_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'BUSINESS_NAME', 'BUSINESS_SSM']) {
       expect(() => bacaKonfig({ ...asas, [nama]: '' })).toThrow(nama)
     }
+  })
+  it('CHIP_PUBLIC_KEY yang rosak: produksi enggan bermula; dalam .env satu baris dengan \\n diterima', () => {
+    const asas = { NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '123' }
+    for (const rosak of ['k', 'bukan kunci', kunciAwam.slice(0, 120)]) {
+      expect(() => bacaKonfig({ ...asas, CHIP_PUBLIC_KEY: rosak })).toThrow('CHIP_PUBLIC_KEY')
+    }
+    expect(bacaKonfig({ ...asas, CHIP_PUBLIC_KEY: kunciAwam.replace(/\n/g, '\\n') }).chip!.kunciAwam).toBe(kunciAwam)
+    // Di luar produksi konfig tidak melontar; pintu CHIP melaporkannya (ujian seterusnya).
+    expect(bacaKonfig({ NODE_ENV: 'test', CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: 'k' }).chip).not.toBeNull()
+  })
+  it('kunci awam rosak di luar produksi: ralat dilog semasa bermula dan pada setiap panggilan balik, bukan tolakan senyap', () => {
+    const ralat: unknown[][] = []
+    const log = { error: (...a: unknown[]) => void ralat.push(a) }
+    const p = chip({ ...k, kunciAwam: 'bukan kunci' }, fetch, log)
+    expect(ralat).toHaveLength(1)
+    expect(JSON.stringify(ralat[0])).toContain('CHIP_PUBLIC_KEY')
+    const badan = Buffer.from('{"id":"p1"}')
+    const sig = createSign('RSA-SHA256').update(badan).sign({ key: privateKey, padding: constants.RSA_PKCS1_PADDING }, 'base64')
+    expect(p.sahkanPanggilan(badan, sig)).toBe(false)
+    expect(ralat).toHaveLength(2)
+    expect(JSON.stringify(ralat[1])).toContain('CHIP_PUBLIC_KEY')
+    // Kunci yang sah tidak melog apa-apa.
+    const sah = chip(k, fetch, log)
+    expect(sah.sahkanPanggilan(badan, sig)).toBe(true)
+    expect(ralat).toHaveLength(2)
   })
   it('di luar produksi tanpa kunci: chip dan resend null, perniagaan ada pemegang tempat', () => {
     const c = bacaKonfig({ NODE_ENV: 'test' })

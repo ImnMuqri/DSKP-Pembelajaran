@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
+import { generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { bacaKonfig } from '../src/konfig.ts'
 
@@ -15,6 +16,6 @@ describe('bacaKonfig', () => {
   })
   it('still demands a real secret in production, with no dev sign-in', () => {
     expect(() => bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: '' })).toThrow('SESSION_SECRET')
-    expect(bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), DEV_LOGIN: '1', CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: 'k', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '1' }).devLogin).toBe(false)
+    expect(bacaKonfig({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32), DEV_LOGIN: '1', CHIP_BRAND_ID: 'b', CHIP_SECRET_KEY: 's', CHIP_PUBLIC_KEY: generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' }) as string, RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.my', BUSINESS_NAME: 'N', BUSINESS_SSM: '1' }).devLogin).toBe(false)
   })
 })

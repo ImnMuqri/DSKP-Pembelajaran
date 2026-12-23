@@ -29,7 +29,7 @@ if (!konfig.anthropic && konfig.produksi) throw new Error('ANTHROPIC_API_KEY dip
 if (!konfig.chip && konfig.produksi) throw new Error('CHIP diperlukan dalam produksi')
 const ktx: KonteksPekerja = {
   pool, konfig, log,
-  pintu: konfig.chip ? chip(konfig.chip) : pintuPalsu(konfig.urlApi),
+  pintu: konfig.chip ? chip(konfig.chip, fetch, log) : pintuPalsu(konfig.urlApi),
   storan: binaStoran(konfig),
   penulis: konfig.anthropic ? penulisClaude(konfig.anthropic, prompt) : penulisContoh(),
   kamus: muatKamus(resolve(import.meta.dirname, '../../../data/bahasa/perkataan.txt')),

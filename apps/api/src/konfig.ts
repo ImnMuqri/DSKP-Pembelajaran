@@ -1,3 +1,4 @@
+import { kunciAwamSah } from './bayar/chip.ts'
 /** Settings from environment variables. Every default suits local development. */
 export interface Konfig {
   pangkalan: string
@@ -43,6 +44,11 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
       if (!env[n]) throw new Error(`${n} is required in production`)
     }
   }
+  const kunciAwamChip = env.CHIP_PUBLIC_KEY?.replace(/\\n/g, '\n')
+  // Kunci rosak menolak setiap panggilan balik, jadi setiap bayaran diambil tanpa dipenuhi: enggan bermula dalam produksi.
+  if (produksi && kunciAwamChip && !kunciAwamSah(kunciAwamChip)) {
+    throw new Error('CHIP_PUBLIC_KEY is not a valid PEM public key (use the output of CHIP GET /public_key/)')
+  }
   return {
     pangkalan: env.DATABASE_URL ?? 'mysql://root:root@127.0.0.1:3307/bahancikgu',
     port: nombor('PORT', 4000),
@@ -62,7 +68,7 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
       ? { kunci: env.ANTHROPIC_API_KEY, model: env.WRITER_MODEL ?? 'claude-sonnet-5-5', modelSemak: env.VERIFIER_MODEL ?? 'claude-haiku-5-5' }
       : null,
     serentak: { jana: nombor('GENERATE_CONCURRENCY', 3), eksport: nombor('EXPORT_CONCURRENCY', 2), emel: nombor('EMAIL_CONCURRENCY', 2) },
-    chip: env.CHIP_BRAND_ID && env.CHIP_SECRET_KEY && env.CHIP_PUBLIC_KEY ? { brandId: env.CHIP_BRAND_ID, rahsia: env.CHIP_SECRET_KEY, kunciAwam: env.CHIP_PUBLIC_KEY.replace(/\\n/g, '\n') } : null,
+    chip: env.CHIP_BRAND_ID && env.CHIP_SECRET_KEY && env.CHIP_PUBLIC_KEY ? { brandId: env.CHIP_BRAND_ID, rahsia: env.CHIP_SECRET_KEY, kunciAwam: kunciAwamChip! } : null,
     resend: env.RESEND_API_KEY && env.EMAIL_FROM ? { kunci: env.RESEND_API_KEY, dari: env.EMAIL_FROM } : null,
     perniagaan: { nama: env.BUSINESS_NAME ?? 'Bahan Cikgu (pembangunan)', ssm: env.BUSINESS_SSM ?? '000000-X' },
   }
