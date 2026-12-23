@@ -39,7 +39,7 @@ Every document records which SPs it covers. Every printed page carries the DSKP 
 - **Structured output.** The AI fills typed content blocks. It never writes free-form documents. Layout is done by code.
 - **Images on hold.** The first release is text-only. Every block has an image slot reserved for later.
 - **Mascot.** Cikgu Aiman appears on screens only, never on printed documents.
-- **Stack:** Next.js (Cloudflare Pages), Fastify API and worker (Railway), MySQL (Railway), Cloudflare R2 for exported files.
+- **Stack:** Next.js static export, Fastify API and worker, MySQL, all on Railway ([railway.md](railway.md)), with Cloudflare R2 for exported files.
 
 ## Glossary
 

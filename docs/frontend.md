@@ -15,7 +15,7 @@ This document describes the web app teachers use: its screens, flows, design lan
 | Concern | Choice |
 |---|---|
 | Framework | Next.js (App Router) with React, written in TypeScript |
-| Hosting | Cloudflare Pages |
+| Hosting | Railway (static export served by Caddy; see [railway.md](railway.md)) |
 | Server state | A query cache (such as TanStack Query) for curriculum data, documents and job status |
 | Local state | Component state for the wizard, mirrored into the URL so a half-finished request survives a refresh |
 | Auth | Session cookie set by the API after Google sign-in. The frontend never handles Google tokens directly |

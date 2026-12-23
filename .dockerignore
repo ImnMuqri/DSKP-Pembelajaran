@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+apps/web/out
+**/.env
+**/.env.*
+!**/.env.example
+**/storan
+**/*.log
+**/*.tsbuildinfo
+.git
+.superpowers
+design

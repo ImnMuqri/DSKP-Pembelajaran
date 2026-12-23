@@ -46,6 +46,10 @@ Persediaan CHIP: cipta akaun di CHIP, salin Brand ID dan Secret Key, kemudian am
 
 Tanpa kunci CHIP, di luar produksi, pintu bayar palsu digunakan: butang "Bayar" pada halaman pembayaran palsu menandakan bayaran berjaya, jadi seluruh aliran berjalan secara tempatan. Di luar produksi, tanpa `RESEND_API_KEY`, e-mel hanya ditulis ke log. Dalam produksi, API enggan bermula tanpa `CHIP_BRAND_ID`, `CHIP_SECRET_KEY`, `CHIP_PUBLIC_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `BUSINESS_NAME` dan `BUSINESS_SSM`.
 
+## Pelancaran
+
+Web, API, pekerja dan MySQL dilancarkan di Railway. Langkah, pemboleh ubah dan susunan pelancaran pertama: [docs/railway.md](docs/railway.md).
+
 ## Ujian
 
 - `npm run typecheck` dan `npm test`

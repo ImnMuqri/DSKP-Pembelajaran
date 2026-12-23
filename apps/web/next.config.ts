@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next'
 
 const config: NextConfig = {
-  // Eksport statik untuk Cloudflare Pages. Id dokumen dibawa dalam query string (/dokumen/?id=).
+  // Eksport statik, dihidangkan oleh Caddy di Railway (apps/web/Dockerfile). Id dokumen dibawa dalam query string (/dokumen/?id=).
   output: 'export',
   trailingSlash: true,
   images: { unoptimized: true },

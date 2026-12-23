@@ -1,0 +1,16 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "apps/api/Dockerfile",
+    "watchPatterns": ["apps/api/**", "packages/**", "data/**", "package-lock.json"]
+  },
+  "deploy": {
+    "startCommand": "node --import tsx src/pelayan.ts",
+    "preDeployCommand": ["node --import tsx src/skrip/migrasi.ts"],
+    "healthcheckPath": "/v1/sihat",
+    "healthcheckTimeout": 60,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 10
+  }
+}
