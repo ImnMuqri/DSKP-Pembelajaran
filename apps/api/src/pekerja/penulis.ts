@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { HURUF, SkemaBlok, type Blok, type JenisBlok, type Permintaan } from '@bahan/kongsi'
+import { MEDAN_BLOK, SkemaBlok, type Blok, type JenisBlok, type Permintaan } from '@bahan/kongsi'
 
 /** Semua yang penulis perlu tahu tentang satu permintaan. */
 export interface KonteksJana {
@@ -41,44 +41,56 @@ export interface Penulis {
   jawab(k: KonteksJana, soalan: SoalanTanpaJawapan[], bahan: Blok[]): Promise<JawapanPenyemak[]>
 }
 
-// Bentuk ringkas untuk output berstruktur: tiada had panjang, kerana pengesahan ketat dibuat selepas ini.
 const s = z.string()
-const ss = z.array(z.string())
-const MEDAN_AI: Record<JenisBlok, z.ZodRawShape> = {
-  petikan: { tajuk: s, teks: s, genre: z.enum(['cerita', 'surat', 'berita', 'notis']) },
-  dialog: { baris: z.array(z.object({ watak: s, ucapan: s })) },
-  puisi: { bentuk: z.enum(['pantun_2_kerat', 'pantun_4_kerat', 'syair', 'lagu', 'sajak']), baris: ss, maksud: s },
-  kad_imbasan: { kad: z.array(z.object({ perkataan: s, sukuKata: ss })) },
-  nota: { tajuk: s, penerangan: s, contoh: ss },
-  jadual: { kepala: ss, baris: z.array(ss) },
-  skrip_guru: { teks: s },
-  objektif: { soalan: s, pilihan: ss, jawapan: z.enum(HURUF) },
-  isi_kosong: { ayat: s, bankPerkataan: ss, jawapan: ss },
-  padanan: { kiri: ss, kanan: ss, jawapan: z.array(z.number().int()) },
-  betul_salah: { pernyataan: s, jawapan: z.boolean() },
-  susun: { unit: z.enum(['suku_kata', 'perkataan', 'ayat']), item: ss, jawapan: ss },
-  pecah_suku_kata: { perkataan: s, jawapan: ss },
-  jawapan_pendek: { soalan: s, jawapan: s, kataKunci: ss },
-  bina_ayat: { perkataan: s, jawapan: s },
-  penulisan: { arahan: s, panduan: ss, kriteria: ss },
-  tugasan_lisan: { aktiviti: s, rangsangan: s, kriteria: ss },
-}
+const teksAi = (maks: number) => z.string().describe(`Paling banyak ${maks} aksara.`)
 
-export function skemaBlokAi(jenis: JenisBlok[]) {
+/**
+ * Bentuk satu medan untuk output berstruktur, diterbitkan daripada skema pengesahan sebenar supaya kedua-duanya tidak
+ * boleh bercanggah. API tidak menguatkuasakan had panjang, jadi had ditulis sebagai huraian untuk model; pengesahan
+ * ketat dibuat selepas ini dalam `sahkanBlok`.
+ */
+function medanAi(x: z.ZodType): z.ZodType {
+  if (x instanceof z.ZodString) return x.maxLength === null ? s : teksAi(x.maxLength)
+  if (x instanceof z.ZodNumber) return z.number().int().describe(`${x.minValue} hingga ${x.maxValue}.`)
+  if (x instanceof z.ZodArray) {
+    let minimum = 0
+    let maximum: number | undefined
+    for (const c of x.def.checks ?? []) {
+      const d = c._zod.def as { check: string; minimum?: number; maximum?: number; length?: number }
+      if (d.check === 'min_length') minimum = d.minimum!
+      else if (d.check === 'max_length') maximum = d.maximum
+      else if (d.check === 'length_equals') minimum = maximum = d.length!
+    }
+    const senarai = z.array(medanAi(x.element as z.ZodType))
+    return maximum === undefined ? senarai : senarai.describe(minimum === maximum ? `Tepat ${maximum} item.` : `${minimum} hingga ${maximum} item.`)
+  }
+  if (x instanceof z.ZodObject) return z.object(bentukAi(x.shape))
+  return x
+}
+const bentukAi = (bentuk: z.ZodRawShape): z.ZodRawShape =>
+  Object.fromEntries(Object.entries(bentuk).map(([nama, x]) => [nama, medanAi(x as z.ZodType)]))
+
+/** Hanya kod SP dalam permintaan boleh dikembalikan; senarai nilai dikuatkuasakan oleh API. */
+const spAi = (sp: string[]) => z.array(z.enum(sp as [string, ...string[]]))
+
+export function skemaBlokAi(jenis: JenisBlok[], sp: string[]) {
   const pilihan = jenis.map((j) => z.object({
-    jenis: z.literal(j), sp: ss, tp: z.number().int().nullable(), markah: z.number().int().nullable(), ...MEDAN_AI[j],
+    jenis: z.literal(j), sp: spAi(sp),
+    tp: z.number().int().nullable().describe('1 hingga 6, atau null.'),
+    markah: z.number().int().nullable().describe('1 hingga 30, atau null.'),
+    ...bentukAi(MEDAN_BLOK[j]),
   }))
   return pilihan.length === 1 ? pilihan[0]! : z.union(pilihan as unknown as [z.ZodTypeAny, z.ZodTypeAny, ...z.ZodTypeAny[]])
 }
 
-export const skemaBahagianAi = (jenis: JenisBlok[]) => z.object({
-  bahagian: z.array(z.object({ tajuk: s, arahan: s, tema: s.nullable(), blok: z.array(skemaBlokAi(jenis)) })),
+export const skemaBahagianAi = (jenis: JenisBlok[], sp: string[]) => z.object({
+  bahagian: z.array(z.object({ tajuk: teksAi(120), arahan: teksAi(400), tema: s.nullable(), blok: z.array(skemaBlokAi(jenis, sp)) })),
 })
 
-export const skemaRangkaAi = (jenis: JenisBlok[]) => z.object({
+export const skemaRangkaAi = (jenis: JenisBlok[], sp: string[]) => z.object({
   bahagian: z.array(z.object({
-    tajuk: s, tema: s.nullable(), jenisBlok: z.array(z.enum(jenis as [JenisBlok, ...JenisBlok[]])),
-    bilSoalan: z.number().int(), sp: ss, tp: z.array(z.number().int()),
+    tajuk: teksAi(120), tema: s.nullable(), jenisBlok: z.array(z.enum(jenis as [JenisBlok, ...JenisBlok[]])),
+    bilSoalan: z.number().int(), sp: spAi(sp), tp: z.array(z.number().int()),
   })),
 })
 
@@ -89,7 +101,10 @@ const MEDAN_JAWAPAN = new Set(['jawapan', 'kataKunci', 'kriteria', 'sp', 'tp', '
 export const tanpaJawapan = (b: Blok): SoalanTanpaJawapan =>
   Object.fromEntries(Object.entries(b).filter(([k]) => !MEDAN_JAWAPAN.has(k))) as SoalanTanpaJawapan
 
+/** "SP 5.1.1" atau "5.1.1 Kata nama" menjadi "5.1.1". Nilai tanpa kod dibiarkan supaya pengesahan menolaknya. */
+const kodSpBersih = (x: unknown) => (typeof x === 'string' ? (/(?<![\d.])[1-5]\.\d{1,2}\.\d{1,2}(?![\d.]*\d)/.exec(x)?.[0] ?? x) : x)
+
 /** Beri id dan sahkan blok mentah. Ralat zod dilempar kepada pemanggil. */
 export function sahkanBlok(mentah: Record<string, unknown>, id: string): Blok {
-  return SkemaBlok.parse({ ...mentah, id, imej: null })
+  return SkemaBlok.parse({ ...mentah, sp: Array.isArray(mentah.sp) ? mentah.sp.map(kodSpBersih) : mentah.sp, id, imej: null })
 }

@@ -220,6 +220,62 @@ describe('kegagalan dan pemulihan', () => {
   })
 })
 
+describe('blok yang melanggar had', () => {
+  /** Penulis yang merosakkan blok pertama setiap dokumen, dan mengira panggilan. */
+  function penulisRosak(rosakkan: (b: Record<string, unknown>) => void, baiki = true) {
+    const asal = penulisContoh()
+    const kira = { bahagian: 0, blok: 0, sebab: [] as string[] }
+    const w: Penulis = {
+      ...asal,
+      bahagian: async (k, r) => {
+        kira.bahagian++
+        const s = await asal.bahagian(k, r)
+        rosakkan(s[0]!.blok[0]!)
+        return s
+      },
+      blok: async (k, b, p) => {
+        kira.blok++
+        kira.sebab.push(...(p.sebab ?? []))
+        const baru = await asal.blok(k, b, p)
+        if (!baiki) rosakkan(baru)
+        return baru
+      },
+    }
+    return { w, kira }
+  }
+  const markahMelampau = (b: Record<string, unknown>) => { b.markah = 99 }
+
+  it('hanya blok itu ditulis semula, bukan seluruh dokumen', async () => {
+    const { sesi, id } = await cipta()
+    const { w, kira } = penulisRosak(markahMelampau)
+    await prosesSatu(konteks(w), 'jana')
+    expect((await dapat(sesi, id)).status).toBe('done')
+    expect(kira.bahagian).toBe(1)
+    expect(kira.blok).toBe(1)
+    expect(kira.sebab.join()).toContain('markah')
+  })
+
+  it('kod SP dengan awalan "SP" dibersihkan tanpa panggilan AI tambahan', async () => {
+    const { sesi, id } = await cipta()
+    const { w, kira } = penulisRosak((b) => { b.sp = (b.sp as string[]).map((x) => `SP ${x}`) })
+    await prosesSatu(konteks(w), 'jana')
+    const d = await dapat(sesi, id)
+    expect(d.status).toBe('done')
+    expect(semuaBlok(d.kandungan!)[0]!.sp[0]).toMatch(/^\d\.\d+\.\d+$/)
+    expect(kira).toMatchObject({ bahagian: 1, blok: 0 })
+  })
+
+  it('blok yang kekal rosak menggagalkan cubaan, dengan nilai sebenar dalam log', async () => {
+    await cipta()
+    const { w, kira } = penulisRosak(markahMelampau, false)
+    const log: object[] = []
+    await prosesSatu({ ...konteks(w), log: { ...senyap, warn: (o: object) => { log.push(o) } } }, 'jana')
+    expect(kira.blok).toBe(2)
+    expect(JSON.stringify(log)).toContain('"nilai":"99"')
+    expect((await satu(pool, 'SELECT status FROM kerja'))!.status).toBe('queued')
+  })
+})
+
 describe('jana semula blok', () => {
   async function siapDijana() {
     const { sesi, id } = await cipta()

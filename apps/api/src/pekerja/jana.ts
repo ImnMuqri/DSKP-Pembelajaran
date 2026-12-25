@@ -1,3 +1,4 @@
+import { ZodError } from 'zod'
 import {
   SkemaDokumen, adalahSoalan, perluRangka, semuaBlok,
   type Bahagian, type Blok, type Dokumen, type DokumenPenuh, type Peringkat, type Semakan,
@@ -17,6 +18,8 @@ import { blokUntuk, ralatStruktur } from './resepi.ts'
 /** Pusingan tulis semula bagi blok yang gagal semakan, sebelum masalah ditunjukkan kepada guru sebagai amaran. */
 const PUSINGAN_SEMAK = 2
 const CUBAAN_BAHAGIAN = 2
+/** Berapa kali satu blok yang melanggar had bentuk ditulis semula sebelum cubaan itu digagalkan. */
+const PEMBAIKAN_BLOK = 2
 
 export class RalatKandungan extends Error {}
 
@@ -48,6 +51,38 @@ function susun(mentah: BahagianMentah[]): Dokumen {
     blok: s.blok.map((b) => sahkanBlok(b, `k${++n}`)),
   }))
   return SkemaDokumen.parse({ bahagian })
+}
+
+/** Nilai sebenar pada laluan ralat, dipendekkan untuk log. */
+function nilaiPada(o: unknown, laluan: PropertyKey[]): string {
+  const v = laluan.reduce<unknown>((x, k) => (x as Record<PropertyKey, unknown> | null | undefined)?.[k], o)
+  return (typeof v === 'string' ? v : JSON.stringify(v) ?? 'tiada').slice(0, 300)
+}
+
+/**
+ * Pastikan satu blok mentah melepasi pengesahan. Jika tidak (cth. teks terlalu panjang), hanya blok itu ditulis semula
+ * dengan sebabnya, supaya satu medan yang salah tidak membuang seluruh dokumen yang sudah dibayar.
+ */
+async function pastikanSah(ktx: KonteksPekerja, k: KonteksJana, mentah: Record<string, unknown>): Promise<Record<string, unknown>> {
+  for (let pembaikan = 0; ; pembaikan++) {
+    try {
+      sahkanBlok(mentah, 'semak')
+      return mentah
+    } catch (e) {
+      if (!(e instanceof ZodError)) throw e
+      const isu = e.issues.map((i) => ({ medan: i.path.join('.'), mesej: i.message, nilai: nilaiPada(mentah, i.path) }))
+      ktx.log.warn({ jenis: mentah.jenis, isu, pembaikan }, 'blok melanggar had')
+      if (pembaikan >= PEMBAIKAN_BLOK) throw e
+      const lama = { ...mentah, sp: k.permintaan.sp } as unknown as Blok
+      mentah = await ktx.penulis.blok(k, lama, { sebab: isu.map((i) => `Medan ${i.medan}: ${i.mesej}`) })
+    }
+  }
+}
+
+async function baikiBahagian(ktx: KonteksPekerja, k: KonteksJana, s: BahagianMentah): Promise<BahagianMentah> {
+  const blok: Record<string, unknown>[] = []
+  for (const b of s.blok) blok.push(await pastikanSah(ktx, k, b))
+  return { ...s, blok }
 }
 
 function ralatRangka(r: RangkaBahagian, s: BahagianMentah): string[] {
@@ -128,10 +163,11 @@ export async function janaDokumen(ktx: KonteksPekerja, kerja: Kerja) {
     mentah = (await hadSerentak(rangka.map((r) => async () => {
       for (let cubaan = 1; ; cubaan++) {
         try {
-          const s = (await ktx.penulis.bahagian(k, r))[0]
-          if (!s) throw new RalatKandungan('Bahagian kosong.')
-          const salah = ralatRangka(r, s)
+          const asal = (await ktx.penulis.bahagian(k, r))[0]
+          if (!asal) throw new RalatKandungan('Bahagian kosong.')
+          const salah = ralatRangka(r, asal)
           if (salah.length) throw new RalatKandungan(salah.join(' '))
+          const s = await baikiBahagian(ktx, k, asal)
           s.tema = r.tema
           susun([s])
           await peringkat(ktx, d.id, 'bahagian', `${++siap} daripada ${rangka.length}`)
@@ -144,7 +180,8 @@ export async function janaDokumen(ktx: KonteksPekerja, kerja: Kerja) {
     }), 3))
   } else {
     await peringkat(ktx, d.id, 'bahagian')
-    mentah = await ktx.penulis.bahagian(k, null)
+    mentah = []
+    for (const s of await ktx.penulis.bahagian(k, null)) mentah.push(await baikiBahagian(ktx, k, s))
   }
 
   let dok = susun(mentah)
@@ -175,7 +212,7 @@ export async function janaSemulaBlok(ktx: KonteksPekerja, kerja: Kerja) {
   const lama = d?.kandungan && semuaBlok(d.kandungan).find((b) => b.id === blokId)
   if (!d || !lama) return
   const k = await binaKonteks(ktx, d)
-  const baru = sahkanBlok(await ktx.penulis.blok(k, lama, { nota }), blokId)
+  const baru = sahkanBlok(await pastikanSah(ktx, k, await ktx.penulis.blok(k, lama, { nota })), blokId)
   if (baru.jenis !== lama.jenis) throw new RalatKandungan('Jenis blok berubah.')
   if (baru.sp.some((x) => !d.permintaan.sp.includes(x))) throw new RalatKandungan('SP di luar permintaan.')
   const { dok: diperiksa, semakan } = await semakDanBaiki(ktx, k, { bahagian: [{ id: 'x', tajuk: 'x', arahan: '', tema: null, blok: [baru] }] }, blokId)

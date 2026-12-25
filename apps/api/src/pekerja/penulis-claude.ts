@@ -42,16 +42,16 @@ export function penulisClaude(tetapan: TetapanClaude, prompt: Prompt, client: Pi
   return {
     model: tetapan.model,
     async rangka(k) {
-      const o = await panggil(skemaRangkaAi(k.blokDibenarkan), prompt.sistem(k), prompt.rangka(), tetapan.model, effort(k))
+      const o = await panggil(skemaRangkaAi(k.blokDibenarkan, k.permintaan.sp), prompt.sistem(k), prompt.rangka(), tetapan.model, effort(k))
       return o.bahagian
     },
     async bahagian(k, rangka) {
       const jenis = rangka ? rangka.jenisBlok : k.blokDibenarkan
-      const o = await panggil(skemaBahagianAi(jenis), prompt.sistem(k), rangka ? prompt.bahagian(rangka) : prompt.dokumen(), tetapan.model, effort(k))
+      const o = await panggil(skemaBahagianAi(jenis, k.permintaan.sp), prompt.sistem(k), rangka ? prompt.bahagian(rangka) : prompt.dokumen(), tetapan.model, effort(k))
       return o.bahagian as never
     },
     async blok(k, blok: Blok, panduan) {
-      return (await panggil(skemaBlokAi([blok.jenis]), prompt.sistem(k), prompt.blok(blok, panduan), tetapan.model, effort(k))) as Record<string, unknown>
+      return (await panggil(skemaBlokAi([blok.jenis], k.permintaan.sp), prompt.sistem(k), prompt.blok(blok, panduan), tetapan.model, effort(k))) as Record<string, unknown>
     },
     async jawab(k, soalan, bahan) {
       if (!soalan.length) return []
