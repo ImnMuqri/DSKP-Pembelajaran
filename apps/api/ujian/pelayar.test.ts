@@ -17,3 +17,20 @@ it('pelayar yang mati diganti, jadi eksport seterusnya tetap berjaya', async () 
   await (await (pemapar as unknown as { pelayar: Promise<Browser> }).pelayar).close()
   expect((await pemapar.render(dok, meta, 'murid')).halaman).toBe(1)
 }, 20_000)
+
+it('pelayar ditutup selepas lama tidak digunakan, dan dibuka semula untuk eksport seterusnya', async () => {
+  const p = new PemaparPdf(300)
+  const dalam = p as unknown as { pelayar: Promise<Browser> | null }
+  try {
+    // Dua eksport serentak: yang habis dahulu tidak menutup pelayar yang masih digunakan.
+    await Promise.all([p.render(dok, meta, 'murid'), p.render(dok, meta, 'guru')])
+    const pertama = await dalam.pelayar!
+    expect(pertama.isConnected()).toBe(true)
+    await expect.poll(() => pertama.isConnected(), { timeout: 5000 }).toBe(false)
+    expect(dalam.pelayar).toBeNull()
+    expect((await p.render(dok, meta, 'murid')).halaman).toBe(1)
+    expect(await dalam.pelayar!).not.toBe(pertama)
+  } finally {
+    await p.tutup()
+  }
+}, 20_000)

@@ -22,9 +22,21 @@ let fon: string | undefined
 const dokumenHtml = (badan: ReactNode) =>
   `<!doctype html><html lang="ms"><head><meta charset="utf-8"><style>${(fon ??= cssFon())}\n${CSS_CETAK}\nbody{margin:0;background:#fff}</style></head><body>${renderToStaticMarkup(badan as never)}</body></html>`
 
-/** Satu pelayar dikongsi oleh semua eksport dalam proses pekerja. */
+/** Pelayar ditutup selepas tempoh ini tanpa eksport. Chromium memegang ratusan MB, dan Railway mengecaj memori setiap minit. */
+const TUTUP_SELEPAS_MS = 3 * 60_000
+
+/** Satu pelayar dikongsi oleh semua eksport dalam proses pekerja, dibuka apabila perlu dan ditutup apabila lama tidak digunakan. */
 export class PemaparPdf {
   private pelayar: Promise<Browser> | null = null
+  /** Bilangan render yang sedang berjalan. Pelayar tidak pernah ditutup semasa ia lebih daripada sifar. */
+  private aktif = 0
+  private pemasa: NodeJS.Timeout | undefined
+  private tutupSelepasMs: number
+
+  constructor(tutupSelepasMs = TUTUP_SELEPAS_MS) {
+    this.tutupSelepasMs = tutupSelepasMs
+  }
+
   private async dapat(): Promise<Browser> {
     const sedia = this.pelayar
     if (sedia) {
@@ -44,6 +56,19 @@ export class PemaparPdf {
   }
 
   async render(dok: Dokumen, meta: MetaCetak, salinan: Salinan): Promise<{ pdf: Buffer; halaman: number }> {
+    this.aktif++
+    clearTimeout(this.pemasa)
+    try {
+      return await this.paparkan(dok, meta, salinan)
+    } finally {
+      if (--this.aktif === 0) {
+        this.pemasa = setTimeout(() => void this.tutup().catch(() => {}), this.tutupSelepasMs)
+        this.pemasa.unref()
+      }
+    }
+  }
+
+  private async paparkan(dok: Dokumen, meta: MetaCetak, salinan: Salinan): Promise<{ pdf: Buffer; halaman: number }> {
     const pelayar = await this.dapat()
     const konteks = await pelayar.newContext({ javaScriptEnabled: true })
     try {
@@ -72,7 +97,10 @@ export class PemaparPdf {
   }
 
   async tutup() {
-    if (this.pelayar) await (await this.pelayar).close()
+    clearTimeout(this.pemasa)
+    // Dikosongkan sebelum menunggu, supaya eksport yang bermula semasa penutupan membuka pelayar baharu.
+    const lama = this.pelayar
     this.pelayar = null
+    if (lama) await (await lama).close()
   }
 }
