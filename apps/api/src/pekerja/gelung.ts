@@ -10,6 +10,7 @@ import { pulang } from '../lejar.ts'
 import { denyut, pulihTergantung, tandaGagal, tandaSelesai, tuntut, type KesanGagal, type Kerja, type Lorong } from './baris.ts'
 import { janaDokumen, janaSemulaBlok } from './jana.ts'
 import type { Penulis } from './penulis.ts'
+import { ralatRingkas } from './ralat-ringkas.ts'
 import type { Kamus } from './penyemak.ts'
 
 export interface Log {
@@ -80,7 +81,7 @@ export async function prosesSatu(ktx: KonteksPekerja, lorong: Lorong): Promise<b
     await tandaSelesai(ktx.pool, k.id)
     ktx.log.info({ kerja: k.id, jenis: k.jenis, ms: Date.now() - mula, model: ktx.penulis.model, prompt: ktx.versiPrompt }, 'kerja selesai')
   } catch (e) {
-    const ralat = e instanceof Error ? e.message : String(e)
+    const ralat = ralatRingkas(e instanceof Error ? e.message : String(e))
     const hasil = await tandaGagal(ktx.pool, k, ralat, kesanGagal(ktx), (e as { kekal?: boolean })?.kekal === true)
     if (hasil === 'cuba_semula' && k.jenis === 'jana') {
       await laksana(ktx.pool, `UPDATE dokumen SET status='queued', peringkat=NULL, butiran_peringkat=NULL WHERE id=? AND status='running'`, [k.dokumen_id])

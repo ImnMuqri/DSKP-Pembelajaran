@@ -8,6 +8,7 @@ import { bakiSet, beriKantung } from '../lejar.ts'
 import { json, laksana, pilih, satu } from '../db/pangkalan.ts'
 import { muatDokumen } from '../dokumen.ts'
 import { HAD_PEMBETULAN } from '../pekerja/pembetulan.ts'
+import { ralatRingkas } from '../pekerja/ralat-ringkas.ts'
 import { RalatHttp, tiada, type Konteks } from '../http.ts'
 import { importKurikulum } from '../kurikulum.ts'
 import { perluAdmin } from './auth.ts'
@@ -231,7 +232,7 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
       WHERE k.status = 'failed' ORDER BY k.dikemas_pada DESC, k.id DESC LIMIT 50 OFFSET ?`, [(halaman - 1) * 50])
     return {
       item: baris.map((b) => ({
-        id: Number(b.id), jenis: b.jenis as 'jana' | 'jana_blok' | 'eksport', ralat: (b.ralat as string | null) ?? null, cubaan: Number(b.cubaan),
+        id: Number(b.id), jenis: b.jenis as 'jana' | 'jana_blok' | 'eksport', ralat: b.ralat ? ralatRingkas(b.ralat as string) : null, cubaan: Number(b.cubaan),
         pada: iso(b.dikemas_pada)!, dokumenId: b.dokumen_id as string, tajuk: b.tajuk as string, jenisDokumen: b.jenis_dokumen as Jenis,
         penggunaId: Number(b.pengguna_id), emel: b.emel as string,
       })),
