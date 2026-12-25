@@ -37,7 +37,7 @@ Set these on **both `api` and `pekerja`** (Railway's *Shared Variables* save typ
 | `RESEND_API_KEY`, `EMAIL_FROM` | e.g. `Bahan Cikgu <no-reply@example.my>` |
 | `BUSINESS_NAME`, `BUSINESS_SSM` | shown on receipts |
 
-Optional: `DAILY_LIMIT` (15), `BLOCK_REGEN_LIMIT` (40), `WRITER_MODEL`, `VERIFIER_MODEL`, `GENERATE_CONCURRENCY`, `EXPORT_CONCURRENCY`, `EMAIL_CONCURRENCY`. Never set `DEV_LOGIN`. Set `PORT=8080` on `api` only, so `web` knows which port to pass requests to; leave it unset on `pekerja`.
+Optional: `DAILY_LIMIT` (15), `BLOCK_REGEN_LIMIT` (40), `WRITER_MODEL`, `VERIFIER_MODEL`, `USD_MYR_RATE` (4.16, for AI cost in admin; set on `api`), `GENERATE_CONCURRENCY`, `EXPORT_CONCURRENCY`, `EMAIL_CONCURRENCY`. Never set `DEV_LOGIN`. Set `PORT=8080` on `api` only, so `web` knows which port to pass requests to; leave it unset on `pekerja`.
 
 In production the API and worker refuse to start if any of `SESSION_SECRET`, the three CHIP keys, `RESEND_API_KEY`, `EMAIL_FROM`, `BUSINESS_NAME` or `BUSINESS_SSM` is missing, or if `CHIP_PUBLIC_KEY` is not a valid PEM key. The pre-deploy migration reads the same config, so the `api` deploy fails early instead.
 

@@ -308,4 +308,23 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
       )`,
     ],
   },
+  {
+    nama: '009-guna-ai',
+    sql: [
+      // Token dan kos setiap panggilan AI. Tiada kunci asing: kos kekal walaupun guru memadam bahannya.
+      // `kos_mikro_usd` dikira pada masa panggilan; NULL jika harga model tidak diketahui.
+      `CREATE TABLE guna_ai (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        dokumen_id CHAR(16) NOT NULL, kerja_id BIGINT NOT NULL,
+        jenis_kerja VARCHAR(20) NOT NULL, jenis_dokumen VARCHAR(30) NOT NULL, bil_set INT NOT NULL,
+        langkah VARCHAR(20) NOT NULL, model VARCHAR(80) NOT NULL,
+        input INT NOT NULL, cache_tulis INT NOT NULL, cache_baca INT NOT NULL,
+        output INT NOT NULL, pemikiran INT NOT NULL,
+        kos_mikro_usd BIGINT NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        KEY ix_masa (dicipta_pada),
+        KEY ix_dokumen (dokumen_id)
+      )`,
+    ],
+  },
 ]

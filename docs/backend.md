@@ -93,6 +93,7 @@ All endpoints sit under a versioned prefix and require a session unless stated.
 | Feedback | POST generations/{id}/feedback | Rating, optional block id, comment |
 | Admin | POST admin/kurikulum/import | Upload, preview differences, confirm |
 | Admin | GET admin/usage, GET admin/feedback | Statistics and reported problems |
+| Admin | GET admin/kos | AI cost per set, per step and per document, from recorded token use |
 
 **What creating a document does**
 1. Check the session, the daily safety cap and the set balance (ledger).
@@ -270,7 +271,7 @@ Prompts are assembled by code from separate files, so one part can improve witho
 ## 15. Operations
 
 - **Environments:** local, staging and production, each with its own database and R2 bucket.
-- **Logging:** every job logs its duration, model, prompt version, token use and failure reason.
+- **Logging:** every job logs its duration, model, prompt version and failure reason. Token use and cost of every AI call are stored in `guna_ai`; model prices are in `apps/api/src/pekerja/guna-ai.ts`.
 - **Monitoring:** alerts for job failure rate, queue length and LLM errors.
 - **Backups:** daily database backups. Curriculum data is also in the repository.
 - **Deploys:** API and worker deploy together on Railway. The worker drains running jobs before restarting.

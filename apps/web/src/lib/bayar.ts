@@ -4,6 +4,9 @@ import { RalatApi } from './api.ts'
 /** Wang sentiasa sebagai "RM14.90". Sen ialah integer, jadi tiada pembundaran. */
 export const rm = (sen: number): string => `RM${Math.floor(sen / 100)}.${String(sen % 100).padStart(2, '0')}`
 
+/** Kos AI yang kecil dan tidak bulat: tiga tempat perpuluhan di bawah RM1. */
+export const rmHalus = (sen: number): string => `RM${(sen / 100).toFixed(sen < 100 ? 3 : 2)}`
+
 const BULAN_PENDEK = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis']
 
 /** "22 Jan 2027" mengikut waktu Malaysia (UTC+8), atau "22 Jan" jika `pendek`. */

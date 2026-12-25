@@ -9,6 +9,7 @@ import { muatDokumen } from '../dokumen.ts'
 import { muatPokok } from '../kurikulum.ts'
 import type { Kerja } from './baris.ts'
 import type { KonteksPekerja } from './gelung.ts'
+import { pencatatGuna } from './guna-ai.ts'
 import { muatPembetulan } from './pembetulan.ts'
 import { perluDisemak, sepadan } from './pengesah.ts'
 import { sahkanBlok, tanpaJawapan, type BahagianMentah, type KonteksJana, type RangkaBahagian } from './penulis.ts'
@@ -150,7 +151,7 @@ export const gantiBlok = (d: Dokumen, baru: Blok): Dokumen => ({
 export async function janaDokumen(ktx: KonteksPekerja, kerja: Kerja) {
   const d = await muatDokumen(ktx.pool, kerja.dokumen_id!, null)
   if (!d || d.status === 'done') return
-  const k = await binaKonteks(ktx, d)
+  const k = { ...(await binaKonteks(ktx, d)), catat: pencatatGuna(ktx, kerja, d) }
   const p = d.permintaan
   let mentah: BahagianMentah[]
   if (perluRangka(p)) {
@@ -211,7 +212,7 @@ export async function janaSemulaBlok(ktx: KonteksPekerja, kerja: Kerja) {
   const d = await muatDokumen(ktx.pool, kerja.dokumen_id!, null)
   const lama = d?.kandungan && semuaBlok(d.kandungan).find((b) => b.id === blokId)
   if (!d || !lama) return
-  const k = await binaKonteks(ktx, d)
+  const k = { ...(await binaKonteks(ktx, d)), catat: pencatatGuna(ktx, kerja, d) }
   const baru = sahkanBlok(await pastikanSah(ktx, k, await ktx.penulis.blok(k, lama, { nota })), blokId)
   if (baru.jenis !== lama.jenis) throw new RalatKandungan('Jenis blok berubah.')
   if (baru.sp.some((x) => !d.permintaan.sp.includes(x))) throw new RalatKandungan('SP di luar permintaan.')

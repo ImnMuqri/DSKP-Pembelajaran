@@ -276,6 +276,58 @@ describe('blok yang melanggar had', () => {
   })
 })
 
+describe('kos AI', () => {
+  const guna = { langkah: 'bahagian' as const, model: 'claude-sonnet-5-5', input: 1000, cacheTulis: 0, cacheBaca: 0, output: 9800, pemikiran: 5000 } // USD 0.10
+  const berbayar = (): Penulis => {
+    const asal = penulisContoh()
+    return {
+      ...asal,
+      bahagian: async (k, r) => { await k.catat!(guna); return asal.bahagian(k, r) },
+      blok: async (k, b, p) => { await k.catat!({ ...guna, langkah: 'blok' }); return asal.blok(k, b, p) },
+    }
+  }
+  const kos = async (sesi: string) => (await app.inject({ method: 'GET', url: '/v1/admin/kos', cookies: { sesi } }))
+
+  it('dicatat setiap kerja dan diringkaskan untuk admin sahaja', async () => {
+    const { sesi, id } = await cipta(PERMINTAAN, 'kos@x.my')
+    await prosesSatu(konteks(berbayar()), 'jana')
+    const blok = semuaBlok((await dapat(sesi, id)).kandungan!).find((b) => adalahSoalan(b.jenis))!
+    await app.inject({ method: 'POST', url: `/v1/generations/${id}/blocks/${blok.id}/regenerate`, cookies: { sesi }, payload: {} })
+    await prosesSatu(konteks(berbayar()), 'jana')
+    // Bahan kedua gagal pada setiap cubaan: tiada set siap, tetapi kosnya tetap dikira.
+    await cipta(PERMINTAAN, 'kos@x.my')
+    const gagal: Penulis = { ...penulisContoh(), bahagian: async (k) => { await k.catat!(guna); throw new Error('gagal') } }
+    for (let i = 0; i < MAKS_CUBAAN; i++) await prosesSatu(konteks(gagal), 'jana')
+
+    expect((await kos(sesi)).statusCode).toBe(403)
+    await laksana(pool, `UPDATE pengguna SET peranan='admin' WHERE emel='kos@x.my'`)
+    const r = (await kos(sesi)).json()
+    const seCall = 0.1 * r.kadarMyr * 100
+    expect(r.jenis).toHaveLength(1)
+    expect(r.jenis[0]).toMatchObject({ jenis: 'lembaran_kerja', siap: 1, gagal: 1, set: 1 })
+    expect(r.seSetSen).toBeCloseTo(seCall * (1 + MAKS_CUBAAN))
+    expect(r.janaSemula.bil).toBe(1)
+    expect(r.janaSemula.purataSen).toBeCloseTo(seCall)
+    expect(r.jumlahSen).toBeCloseTo(seCall * (2 + MAKS_CUBAAN))
+    expect(r.tanpaHarga).toBe(0)
+    expect(r.dokumen).toHaveLength(2)
+
+    // Kos kekal selepas guru memadam bahannya.
+    await app.inject({ method: 'DELETE', url: `/v1/generations/${id}`, cookies: { sesi } })
+    const lepas = (await kos(sesi)).json()
+    expect(lepas.seSetSen).toBeCloseTo(r.seSetSen)
+    expect(lepas.dokumen.find((d: { id: string }) => d.id === id).tajuk).toBeNull()
+  })
+
+  it('kegagalan mencatat tidak menggagalkan janaan', async () => {
+    const { sesi, id } = await cipta()
+    const asal = penulisContoh()
+    const w: Penulis = { ...asal, bahagian: async (k, r) => { await k.catat!({ ...guna, model: 'x'.repeat(200) }); return asal.bahagian(k, r) } }
+    await prosesSatu(konteks(w), 'jana')
+    expect((await dapat(sesi, id)).status).toBe('done')
+  })
+})
+
 describe('jana semula blok', () => {
   async function siapDijana() {
     const { sesi, id } = await cipta()

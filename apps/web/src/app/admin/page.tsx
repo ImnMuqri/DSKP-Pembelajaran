@@ -7,6 +7,7 @@ import { JENIS, LABEL_JENIS, type Jenis, type PerbezaanKurikulum } from '@bahan/
 import { api, mesejRalat } from '../../lib/api.ts'
 import { masaLalu } from '../../lib/masa.ts'
 import { Pembayaran } from '../../komponen/AdminBayar.tsx'
+import { KosAi } from '../../komponen/AdminKos.tsx'
 import { MaklumBalas } from '../../komponen/AdminMaklum.tsx'
 import { SenaraiPengguna } from '../../komponen/AdminPengguna.tsx'
 import { Ikon } from '../../komponen/Ikon.tsx'
@@ -167,7 +168,7 @@ function SenaraiGagal() {
   )
 }
 
-const Penggunaan = () => <div className="tumpuk"><PenggunaanHarian /><SenaraiGagal /></div>
+const Penggunaan = () => <div className="tumpuk"><PenggunaanHarian /><KosAi /><SenaraiGagal /></div>
 
 const TAB = { pengguna: ['Pengguna', SenaraiPengguna], kurikulum: ['Kurikulum', Kurikulum], maklum: ['Maklum balas', MaklumBalas], guna: ['Penggunaan', Penggunaan], bayar: ['Pembayaran', Pembayaran] } as const
 type Tab = keyof typeof TAB

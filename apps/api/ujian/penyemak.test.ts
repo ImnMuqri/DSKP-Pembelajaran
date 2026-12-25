@@ -4,6 +4,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { JENIS_BLOK, MEDAN_BLOK, SkemaBlok, type Blok, type JenisBlok } from '@bahan/kongsi'
 import { sepadan } from '../src/pekerja/pengesah.ts'
 import { calonDasar, dalamKamus, muatKamus, rima, salahMeN, salahPenjodoh, semakBlok } from '../src/pekerja/penyemak.ts'
+import { kosMikroUsd, type GunaAi } from '../src/pekerja/guna-ai.ts'
 import { Prompt, bersihNota } from '../src/pekerja/prompt.ts'
 import { penulisClaude } from '../src/pekerja/penulis-claude.ts'
 import { skemaBlokAi, type KonteksJana } from '../src/pekerja/penulis.ts'
@@ -213,6 +214,32 @@ describe('penulis Claude', () => {
     expect(semak).not.toHaveProperty('betas')
     expect(tulis!.fallbacks).toBe('default')
     expect(['low', 'medium']).toContain(tulis!.output_config.effort)
+  })
+
+  it('token setiap panggilan dicatat, termasuk jawapan terpotong dan model sandaran', async () => {
+    const dicatat: GunaAi[] = []
+    const k = { ...konteks(), catat: async (g: GunaAi) => { dicatat.push(g) } }
+    const usage = { input_tokens: 100, cache_creation_input_tokens: 2000, cache_read_input_tokens: null, output_tokens: 500, output_tokens_details: { thinking_tokens: 300 }, iterations: null }
+    // Seperti SDK: teks dihurai melalui `format.parse` sebelum jawapan dipulangkan.
+    const penulis = (teks: string, lain: object) => penulisClaude({ model: 'claude-sonnet-5-5', modelSemak: 'm' }, new Prompt(), {
+      beta: { messages: { parse: async (p: any) => ({ model: 'claude-sonnet-5-5', stop_reason: 'end_turn', parsed_output: p.output_config.format.parse(teks), usage, ...lain }) } },
+    } as never)
+
+    await penulis('{"bahagian":[]}', {}).rangka(k)
+    expect(dicatat).toEqual([{ langkah: 'rangka', model: 'claude-sonnet-5-5', input: 100, cacheTulis: 2000, cacheBaca: 0, output: 500, pemikiran: 300 }])
+    expect(kosMikroUsd(dicatat[0]!)).toBe(100 * 2 + 2000 * 2.5 + 500 * 10)
+
+    await expect(penulis('{"bahagian":[', { stop_reason: 'max_tokens' }).rangka(k)).rejects.toThrow('terpotong')
+    expect(dicatat).toHaveLength(2)
+    await expect(penulis('{"bahagian":[', {}).rangka(k)).rejects.toThrow()
+    expect(dicatat).toHaveLength(3)
+
+    const u = { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+    await penulis('{"bahagian":[]}', { model: 'claude-sonnet-5', usage: { ...usage, iterations: [
+      { type: 'message', model: 'claude-sonnet-5-5', output_tokens: 5, ...u }, { type: 'fallback_message', model: 'claude-sonnet-5', output_tokens: 400, ...u },
+    ] } }).rangka(k)
+    expect(dicatat.slice(3).map((g) => [g.model, g.output, g.pemikiran])).toEqual([['claude-sonnet-5-5', 5, 0], ['claude-sonnet-5', 400, 300]])
+    expect(kosMikroUsd({ ...dicatat[0]!, model: 'model-baharu' })).toBeNull()
   })
 
   it('penolakan model dan output kosong menjadi ralat', async () => {

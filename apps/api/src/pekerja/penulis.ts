@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { MEDAN_BLOK, SkemaBlok, type Blok, type JenisBlok, type Permintaan } from '@bahan/kongsi'
 
+import type { GunaAi } from './guna-ai.ts'
+
 /** Semua yang penulis perlu tahu tentang satu permintaan. */
 export interface KonteksJana {
   permintaan: Permintaan
@@ -12,6 +14,8 @@ export interface KonteksJana {
   blokDibenarkan: JenisBlok[]
   /** Pembetulan yang admin luluskan daripada laporan guru. Dipatuhi dalam setiap bahan. */
   pembetulan?: string[]
+  /** Dipanggil selepas setiap panggilan AI, termasuk yang ditolak atau terpotong, kerana ia tetap dibayar. */
+  catat?: (g: GunaAi) => Promise<void>
 }
 
 export interface RangkaBahagian {

@@ -18,6 +18,8 @@ export interface Konfig {
     | { jenis: 'tempatan'; folder: string }
     | { jenis: 'r2'; akaun: string; kunci: string; rahsiaKunci: string; baldi: string }
   anthropic: { kunci: string; model: string; modelSemak: string } | null
+  /** RM bagi USD 1, untuk memaparkan kos AI kepada admin. */
+  kadarMyr: number
   /** Bilangan kerja serentak setiap pekerja, ikut lorong. */
   serentak: { jana: number; eksport: number; emel: number }
   /** CHIP. Null tanpa kunci: pintu palsu digunakan (bukan dalam produksi). */
@@ -81,6 +83,7 @@ export function bacaKonfig(persekitaran: NodeJS.ProcessEnv = process.env): Konfi
     anthropic: env.ANTHROPIC_API_KEY
       ? { kunci: env.ANTHROPIC_API_KEY, model: env.WRITER_MODEL ?? 'claude-sonnet-5-5', modelSemak: env.VERIFIER_MODEL ?? 'claude-haiku-5-5' }
       : null,
+    kadarMyr: nombor('USD_MYR_RATE', 4.16),
     serentak: { jana: nombor('GENERATE_CONCURRENCY', 3), eksport: nombor('EXPORT_CONCURRENCY', 2), emel: nombor('EMAIL_CONCURRENCY', 2) },
     chip: env.CHIP_BRAND_ID && env.CHIP_SECRET_KEY && env.CHIP_PUBLIC_KEY ? { brandId: env.CHIP_BRAND_ID, rahsia: env.CHIP_SECRET_KEY, kunciAwam: kunciAwamChip! } : null,
     resend: env.RESEND_API_KEY && env.EMAIL_FROM ? { kunci: env.RESEND_API_KEY, dari: env.EMAIL_FROM } : null,

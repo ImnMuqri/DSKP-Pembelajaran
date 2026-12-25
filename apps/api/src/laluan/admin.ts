@@ -49,6 +49,49 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
     }
   })
 
+  // Kos AI daripada token sebenar. Kos seset = semua kos jana (termasuk percubaan gagal) dibahagi set yang siap.
+  app.get('/v1/admin/kos', async (req) => {
+    perluAdmin(req)
+    const { hari } = z.object({ hari: z.coerce.number().int().min(1).max(365).default(30) }).parse(req.query)
+    const sen = (mikroUsd: unknown) => (Number(mikroUsd ?? 0) * ktx.konfig.kadarMyr) / 1e4
+    const bahagi = (a: number, b: number) => (b ? a / b : null)
+    const sejak = 'g.dicipta_pada >= NOW(3) - INTERVAL ? DAY'
+    // Satu baris setiap dokumen dahulu, supaya set tidak dikira sekali bagi setiap panggilan. Bahan yang dipadam sudah siap.
+    const jenis = await pilih(pool, `SELECT x.jenis_dokumen jenis, SUM(x.kos) kos, SUM(x.siap) siap, SUM(x.gagal) gagal, SUM(IF(x.siap, x.bil_set, 0)) bil_set
+      FROM (SELECT g.dokumen_id, g.jenis_dokumen, MAX(g.bil_set) bil_set, SUM(g.kos_mikro_usd) kos,
+          COALESCE(MAX(d.status) = 'done', 1) siap, COALESCE(MAX(d.status) = 'failed', 0) gagal
+        FROM guna_ai g LEFT JOIN dokumen d ON d.id = g.dokumen_id
+        WHERE g.jenis_kerja = 'jana' AND ${sejak} GROUP BY g.dokumen_id, g.jenis_dokumen) x
+      GROUP BY x.jenis_dokumen`, [hari])
+    const langkah = await pilih(pool, `SELECT g.langkah, g.model, COUNT(*) panggilan, SUM(g.input) input, SUM(g.cache_tulis + g.cache_baca) cache,
+        SUM(g.output) output, SUM(g.pemikiran) pemikiran, SUM(g.kos_mikro_usd) kos, SUM(g.kos_mikro_usd IS NULL) tanpa_harga
+      FROM guna_ai g WHERE ${sejak} GROUP BY g.langkah, g.model ORDER BY kos DESC`, [hari])
+    const semula = await satu(pool, `SELECT COUNT(DISTINCT g.kerja_id) bil, SUM(g.kos_mikro_usd) kos FROM guna_ai g WHERE g.jenis_kerja = 'jana_blok' AND ${sejak}`, [hari])
+    const dokumen = await pilih(pool, `SELECT g.dokumen_id id, g.jenis_dokumen jenis, MAX(d.tajuk) tajuk, MAX(g.bil_set) bil_set, COUNT(*) panggilan,
+        SUM(g.kos_mikro_usd) kos, MAX(g.dicipta_pada) pada
+      FROM guna_ai g LEFT JOIN dokumen d ON d.id = g.dokumen_id WHERE g.jenis_kerja = 'jana' AND ${sejak}
+      GROUP BY g.dokumen_id, g.jenis_dokumen ORDER BY pada DESC LIMIT 20`, [hari])
+    const jumlah = (b: typeof jenis, k: string) => b.reduce((n, x) => n + Number(x[k] ?? 0), 0)
+    return {
+      kadarMyr: ktx.konfig.kadarMyr,
+      jumlahSen: sen(jumlah(langkah, 'kos')),
+      tanpaHarga: jumlah(langkah, 'tanpa_harga'),
+      seSetSen: bahagi(sen(jumlah(jenis, 'kos')), jumlah(jenis, 'bil_set')),
+      jenis: jenis.map((j) => ({
+        jenis: j.jenis as Jenis, siap: Number(j.siap), gagal: Number(j.gagal), set: Number(j.bil_set), kosSen: sen(j.kos), seSetSen: bahagi(sen(j.kos), Number(j.bil_set)),
+      })),
+      janaSemula: { bil: Number(semula?.bil ?? 0), kosSen: sen(semula?.kos), purataSen: bahagi(sen(semula?.kos), Number(semula?.bil ?? 0)) },
+      langkah: langkah.map((l) => ({
+        langkah: l.langkah as string, model: l.model as string, panggilan: Number(l.panggilan), input: Number(l.input), cache: Number(l.cache),
+        output: Number(l.output), pemikiran: Number(l.pemikiran), kosSen: sen(l.kos),
+      })),
+      dokumen: dokumen.map((d) => ({
+        id: d.id as string, tajuk: (d.tajuk as string | null) ?? null, jenis: d.jenis as Jenis, set: Number(d.bil_set), panggilan: Number(d.panggilan),
+        kosSen: sen(d.kos), pada: new Date(d.pada).toISOString(),
+      })),
+    }
+  })
+
   app.get('/v1/admin/feedback', async (req) => {
     perluAdmin(req)
     const { halaman, status } = z.object({
