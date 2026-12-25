@@ -39,7 +39,7 @@ function Isi() {
   const { pengguna: p, langganan: l, kantung, dokumen, pembayaran } = q.data
 
   return (
-    <div className="isi" style={{ display: 'grid', gap: 24 }}>
+    <div className="isi tumpuk">
       <div>{kembali}</div>
 
       <section className="kad" aria-labelledby="profil">

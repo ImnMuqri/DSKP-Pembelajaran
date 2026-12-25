@@ -134,7 +134,7 @@ function SenaraiPembetulan() {
         {aktif > q.data.had ? `; hanya ${q.data.had} yang terbaharu digunakan` : ''}.
       </p>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); tambah.mutate() }} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-        <label htmlFor="pembetulan-baru" className="sr-only">Pembetulan baharu</label>
+        <label htmlFor="pembetulan-baru" className="sr">Pembetulan baharu</label>
         <input id="pembetulan-baru" className="input" style={{ flex: '1 1 280px' }} maxLength={300} value={teks} onChange={(e) => setTeks(e.target.value)} placeholder={'Tambah terus, cth. Guna “di sini”, bukan “disini”.'} />
         <button className="btn btn-utama btn-kecil" disabled={teks.trim().length < 3 || tambah.isPending}>Tambah</button>
       </form>
@@ -165,7 +165,7 @@ function SenaraiPembetulan() {
 
 export function MaklumBalas() {
   return (
-    <div style={{ display: 'grid', gap: 24 }}>
+    <div className="tumpuk">
       <SenaraiLaporan />
       <SenaraiPembetulan />
     </div>

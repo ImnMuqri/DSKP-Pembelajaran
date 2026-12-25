@@ -167,7 +167,7 @@ function SenaraiGagal() {
   )
 }
 
-const Penggunaan = () => <div style={{ display: 'grid', gap: 24 }}><PenggunaanHarian /><SenaraiGagal /></div>
+const Penggunaan = () => <div className="tumpuk"><PenggunaanHarian /><SenaraiGagal /></div>
 
 const TAB = { pengguna: ['Pengguna', SenaraiPengguna], kurikulum: ['Kurikulum', Kurikulum], maklum: ['Maklum balas', MaklumBalas], guna: ['Penggunaan', Penggunaan], bayar: ['Pembayaran', Pembayaran] } as const
 type Tab = keyof typeof TAB

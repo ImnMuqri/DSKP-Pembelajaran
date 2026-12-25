@@ -102,7 +102,7 @@ function Pustaka() {
             <button key={j} className="cip cip-gelap" aria-pressed={t.jenis === j} onClick={() => set({ ...t, jenis: t.jenis === j ? undefined : j, halaman: 1 })}>{LABEL_JENIS[j]}</button>
           ))}
         </div>
-        <span aria-hidden="true" style={{ width: 2, height: 32, background: 'var(--garis-kuat)', margin: '0 4px' }} />
+        <span aria-hidden="true" className="pemisah-tapis" />
         <select className="cip" aria-label="Tapis ikut Tahun" value={t.tahun ?? ''} onChange={(e) => set({ ...t, tahun: Number(e.target.value) || undefined, tema: undefined, halaman: 1 })}>
           <option value="">Tahun</option>
           {TAHUN_TERSEDIA.map((x) => <option key={x} value={x}>Tahun {x}</option>)}

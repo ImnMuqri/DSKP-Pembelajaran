@@ -91,9 +91,9 @@ export function PanelTepi({ d, dok, onLapor, onPilih }: { d: DokumenPenuh; dok: 
       {amaran.length > 0 && (
         <section className="kad kad-amaran">
           <h2 style={{ fontSize: 19 }}>Mohon cikgu semak</h2>
-          <ul>
+          <ul className="senarai-amaran">
             {amaran.map((a, i) => (
-              <li key={i}><button className="btn-pautan" style={{ textAlign: 'left', padding: '4px 0', fontWeight: 600 }} onClick={() => onPilih(a.blokId)}>{a.mesej}</button></li>
+              <li key={i}><button className="btn-pautan" onClick={() => onPilih(a.blokId)}><Ikon n="amaran" saiz={16} /><span>{a.mesej}</span></button></li>
             ))}
           </ul>
         </section>

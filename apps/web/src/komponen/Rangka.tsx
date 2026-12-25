@@ -7,6 +7,7 @@ import { RalatApi, mesejRalat } from '../lib/api.ts'
 import { useSaya } from '../lib/kueri.ts'
 import { AwanKaki, Gelombang } from './Hiasan.tsx'
 import { Ikon, type NamaIkon } from './Ikon.tsx'
+import { LabelJadual } from './LabelJadual.tsx'
 import { RalatAiman } from './Maskot.tsx'
 
 type Aktif = 'utama' | 'jana' | 'pustaka' | 'profil' | 'admin' | null
@@ -107,6 +108,7 @@ export function Rangka({ aktif, hero, children, admin, tanpaKaki, tanpaOnboardin
           : children}
       </main>
       {!tanpaKaki && <Kaki />}
+      {aktif === 'admin' && <LabelJadual />}
     </KonteksSesi.Provider>
   )
 }

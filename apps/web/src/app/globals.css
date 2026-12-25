@@ -300,7 +300,14 @@ textarea.input { min-height: 110px; resize: vertical; border-radius: 16px; }
 .jadual-admin { width: 100%; border-collapse: collapse; font-size: 15px; }
 .jadual-admin th, .jadual-admin td { text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--garis); vertical-align: top; }
 .jadual-admin th { color: var(--kelabu); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
-.skrol-x { overflow-x: auto; }
+/* Positioned so absolutely placed children (e.g. .sr labels) are clipped too, instead of widening the page. */
+.skrol-x { overflow-x: auto; position: relative; max-width: 100%; }
+/* Vertical stack of cards. min-width: 0 lets a wide table scroll inside its card instead of stretching the page. */
+.tumpuk { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+.pemisah-tapis { width: 2px; height: 32px; background: var(--garis-kuat); margin: 0 4px; }
+.senarai-amaran { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 2px; }
+.senarai-amaran button { display: flex; gap: 8px; align-items: flex-start; text-align: left; width: 100%; padding: 8px 0; min-height: 44px; font-weight: 600; }
+.senarai-amaran svg { flex: none; margin-top: 3px; }
 .bar-mini { height: 10px; border-radius: 999px; background: var(--biru); min-width: 2px; }
 
 /* ---------- Pelan berbayar ---------- */
@@ -425,6 +432,16 @@ textarea.input { min-height: 110px; resize: vertical; border-radius: 16px; }
   .nav-pautan { display: none; }
   .nav-profil .nama { display: none; }
   .nav-profil { padding: 6px; }
+  /* Filters wrap onto new lines on phones, where a vertical divider would dangle at a line start. */
+  .pemisah-tapis { display: none; }
+  /* Admin tables become stacked cards: each cell shows its column name (data-label, set by LabelJadual). */
+  .jadual-admin, .jadual-admin tbody, .jadual-admin tr, .jadual-admin td { display: block; width: 100%; }
+  .jadual-admin thead { display: none; }
+  .jadual-admin tr { padding: 12px 0; border-bottom: 2px solid var(--garis); }
+  .jadual-admin td { border: 0; padding: 4px 0; overflow-wrap: anywhere; }
+  .jadual-admin td[data-label] { display: flow-root; padding-left: 104px; }
+  .jadual-admin td[data-label]::before { content: attr(data-label); float: left; margin: 3px 0 0 -104px; width: 96px; white-space: normal; line-height: 1.25; color: var(--kelabu); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  .jadual-admin td:empty { display: none; }
   .nav-bawah { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: #fff; border-top: 2px solid var(--garis); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; }
   .nav-bawah a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; color: var(--kelabu); font-size: 12px; font-weight: 800; text-decoration: none; min-height: 52px; }
   .nav-bawah a[aria-current=page] { color: var(--biru); background: var(--tint); }
@@ -450,4 +467,3 @@ textarea.input { min-height: 110px; resize: vertical; border-radius: 16px; }
 @media print {
   .no-print { display: none !important; }
 }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
