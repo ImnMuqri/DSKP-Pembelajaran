@@ -53,7 +53,11 @@ function Nav({ aktif, saya }: { aktif: Aktif; saya: Pengguna }) {
         </Link>
       </nav>
       <nav className="nav-bawah" aria-label="Navigasi bawah">
-        {[...PAUTAN, { href: '/profil/', label: 'Profil', aktif: 'profil' as Aktif, ikon: 'pengguna' as NamaIkon }].map((p) => (
+        {[
+          ...PAUTAN,
+          ...(saya.peranan === 'admin' ? [{ href: '/admin/', label: 'Admin', aktif: 'admin' as Aktif, ikon: 'kunci' as NamaIkon }] : []),
+          { href: '/profil/', label: 'Profil', aktif: 'profil' as Aktif, ikon: 'pengguna' as NamaIkon },
+        ].map((p) => (
           <Link key={p.href} href={p.href} aria-current={aktif === p.aktif ? 'page' : undefined}><Ikon n={p.ikon} saiz={22} />{p.label}</Link>
         ))}
       </nav>

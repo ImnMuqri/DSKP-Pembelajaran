@@ -177,10 +177,16 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
 
   app.post('/v1/admin/kantung', async (req) => {
     const admin = perluAdmin(req)
-    const b = z.object({ penggunaId: z.number().int().positive(), jumlah: z.number().int().min(1).max(1000), nota: NOTA }).strict().parse(req.body)
-    if (!(await satu(pool, 'SELECT 1 ada FROM pengguna WHERE id=?', [b.penggunaId]))) throw new RalatHttp(404, 'Pengguna tidak dijumpai.')
+    const b = z.object({
+      penggunaId: z.number().int().positive().optional(), emel: z.string().trim().toLowerCase().email().max(254).optional(),
+      jumlah: z.number().int().min(1).max(1000), nota: NOTA,
+    }).strict().refine((x) => (x.penggunaId === undefined) !== (x.emel === undefined), 'Beri sama ada ID atau emel pengguna.').parse(req.body)
+    const sasaran = b.emel !== undefined
+      ? await satu(pool, 'SELECT id FROM pengguna WHERE LOWER(emel)=?', [b.emel])
+      : await satu(pool, 'SELECT id FROM pengguna WHERE id=?', [b.penggunaId])
+    if (!sasaran) throw new RalatHttp(404, b.emel !== undefined ? 'Tiada pengguna dengan emel ini.' : 'Pengguna tidak dijumpai.')
     const id = await beriKantung(pool, {
-      penggunaId: b.penggunaId, unit: 'set', jumlah: b.jumlah, sumber: 'admin', luputPada: null, rujukan: `admin:${admin.id}`, nota: b.nota,
+      penggunaId: Number(sasaran.id), unit: 'set', jumlah: b.jumlah, sumber: 'admin', luputPada: null, rujukan: `admin:${admin.id}`, nota: b.nota,
     })
     return { kantungId: id }
   })

@@ -9,8 +9,8 @@ export interface PelayanEksport {
 export const PILIHAN_EKSPORT: { format: FormatFail; salinan: Salinan; label: string }[] = [
   { format: 'pdf', salinan: 'murid', label: 'PDF Murid' },
   { format: 'pdf', salinan: 'guru', label: 'PDF Guru' },
-  { format: 'docx', salinan: 'murid', label: 'DOCX Murid' },
-  { format: 'docx', salinan: 'guru', label: 'DOCX Guru' },
+  { format: 'docx', salinan: 'murid', label: 'Word (.docx) Murid' },
+  { format: 'docx', salinan: 'guru', label: 'Word (.docx) Guru' },
 ]
 
 /** Ralat dengan mesej yang sudah sesuai untuk guru. */

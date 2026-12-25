@@ -447,6 +447,21 @@ describe('dokumen', () => {
     expect(m).toHaveLength(1)
     expect(m[0]).toMatchObject({ blok_id: 's1', penilaian: -1, komen: 'Jawapan salah' })
   })
+
+  it('penilaian keseluruhan terakhir dipulangkan untuk muat semula', async () => {
+    const { sesi, id } = await dokumenSiap()
+    const baca = async () => (await app.inject({ method: 'GET', url: `/v1/generations/${id}/feedback`, cookies: { sesi } })).json()
+    expect(await baca()).toEqual({ penilaian: null })
+    await app.inject({ method: 'POST', url: `/v1/generations/${id}/feedback`, cookies: { sesi }, payload: { penilaian: 1 } })
+    expect(await baca()).toEqual({ penilaian: 1 })
+    await app.inject({ method: 'POST', url: `/v1/generations/${id}/feedback`, cookies: { sesi }, payload: { penilaian: -1 } })
+    // Laporan satu soalan dan komen sahaja tidak menukar penilaian keseluruhan.
+    await app.inject({ method: 'POST', url: `/v1/generations/${id}/feedback`, cookies: { sesi }, payload: { penilaian: 1, blokId: 's1', komen: 'x' } })
+    await app.inject({ method: 'POST', url: `/v1/generations/${id}/feedback`, cookies: { sesi }, payload: { komen: 'y' } })
+    expect(await baca()).toEqual({ penilaian: -1 })
+    const lain = await masuk('orang.lain.nilai@x.my')
+    expect((await app.inject({ method: 'GET', url: `/v1/generations/${id}/feedback`, cookies: lain })).statusCode).toBe(404)
+  })
 })
 
 describe('admin', () => {
@@ -513,13 +528,17 @@ describe('admin', () => {
     const { id: dokumenId } = (await cipta(guru.sesi)).json<{ id: string }>()
     await laksana(pool, `UPDATE kerja SET status='failed', ralat='Had masa model', cubaan=3 WHERE dokumen_id=?`, [dokumenId])
     await app.inject({ method: 'POST', url: '/v1/admin/kantung', cookies: admin, payload: { penggunaId: g.id, jumlah: 5, nota: 'Hadiah ujian' } })
+    expect((await app.inject({ method: 'POST', url: '/v1/admin/kantung', cookies: admin, payload: { emel: ' Cikgu.Butiran@X.my ', jumlah: 2, nota: 'Ikut emel' } })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'POST', url: '/v1/admin/kantung', cookies: admin, payload: { emel: 'tiada.sesiapa@x.my', jumlah: 2, nota: 'x' } })).statusCode).toBe(404)
+    expect((await app.inject({ method: 'POST', url: '/v1/admin/kantung', cookies: admin, payload: { emel: 'cikgu.butiran@x.my', penggunaId: g.id, jumlah: 2, nota: 'x' } })).statusCode).toBe(400)
 
     expect((await app.inject({ method: 'GET', url: `/v1/admin/pengguna/${g.id}`, cookies: guru })).statusCode).toBe(403)
     const b = (await app.inject({ method: 'GET', url: `/v1/admin/pengguna/${g.id}`, cookies: admin })).json()
     expect(b.pengguna).toMatchObject({ id: g.id, emel: 'cikgu.butiran@x.my', dokumen: 1 })
     expect(b.langganan).toBeNull()
     expect(b.dokumen[0]).toMatchObject({ id: dokumenId, jenis: 'lembaran_kerja' })
-    expect(b.kantung.find((k: { sumber: string }) => k.sumber === 'admin')).toMatchObject({ unit: 'set', diberi: 5, baki: 5, nota: 'Hadiah ujian', luputPada: null })
+    expect(b.kantung.find((k: { sumber: string; nota: string }) => k.sumber === 'admin' && k.nota === 'Hadiah ujian')).toMatchObject({ unit: 'set', diberi: 5, baki: 5, luputPada: null })
+    expect(b.kantung.find((k: { nota: string }) => k.nota === 'Ikut emel')).toMatchObject({ unit: 'set', diberi: 2 })
     expect(b.pembayaran).toEqual([])
     expect((await app.inject({ method: 'GET', url: '/v1/admin/pengguna/999999', cookies: admin })).statusCode).toBe(404)
 

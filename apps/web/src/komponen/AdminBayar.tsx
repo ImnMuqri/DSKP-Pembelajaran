@@ -49,20 +49,20 @@ function Pulang({ b, tutup }: { b: ItemBayarAdmin; tutup: () => void }) {
 }
 
 function Beri() {
-  const [id, setId] = useState('')
+  const [emel, setEmel] = useState('')
   const [jumlah, setJumlah] = useState('')
   const [nota, setNota] = useState('')
   const beri = useMutation({
-    mutationFn: () => api<{ kantungId: number }>('/v1/admin/kantung', { badan: { penggunaId: Number(id), jumlah: Number(jumlah), nota: nota.trim() } }),
+    mutationFn: () => api<{ kantungId: number }>('/v1/admin/kantung', { badan: { emel: emel.trim(), jumlah: Number(jumlah), nota: nota.trim() } }),
     onSuccess: () => { setJumlah(''); setNota('') },
   })
-  const sah = Number.isInteger(Number(id)) && Number(id) > 0 && Number.isInteger(Number(jumlah)) && Number(jumlah) >= 1 && Number(jumlah) <= 1000 && nota.trim()
+  const sah = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emel.trim()) && Number.isInteger(Number(jumlah)) && Number(jumlah) >= 1 && Number(jumlah) <= 1000 && nota.trim()
   return (
     <section className="kad" aria-labelledby="beri">
       <h2 id="beri">Beri set</h2>
       <p className="redup" style={{ margin: '8px 0 16px' }}>Set kekal (tidak luput) untuk satu pengguna, dengan nota untuk rekod.</p>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); beri.mutate() }} style={{ display: 'grid', gap: 12, maxWidth: 480 }}>
-        <div className="medan"><label htmlFor="beri-id">ID pengguna</label><input id="beri-id" className="input" inputMode="numeric" required value={id} onChange={(e) => setId(e.target.value)} /></div>
+        <div className="medan"><label htmlFor="beri-emel">Emel pengguna</label><input id="beri-emel" className="input" type="email" autoComplete="off" required maxLength={254} placeholder="cikgu@contoh.com" value={emel} onChange={(e) => setEmel(e.target.value)} /></div>
         <div className="medan"><label htmlFor="beri-jumlah">Jumlah set (1 hingga 1000)</label><input id="beri-jumlah" className="input" inputMode="numeric" required value={jumlah} onChange={(e) => setJumlah(e.target.value)} /></div>
         <div className="medan"><label htmlFor="beri-nota">Nota</label><input id="beri-nota" className="input" required maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} /></div>
         <div role="status">

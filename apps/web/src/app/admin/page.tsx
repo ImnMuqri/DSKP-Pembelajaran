@@ -169,7 +169,7 @@ function PenggunaanHarian() {
 }
 
 interface KerjaGagal { id: number; jenis: 'jana' | 'jana_blok' | 'eksport'; ralat: string | null; cubaan: number; pada: string; dokumenId: string; tajuk: string; jenisDokumen: Jenis; penggunaId: number; emel: string }
-const LABEL_KERJA: Record<KerjaGagal['jenis'], string> = { jana: 'Jana', jana_blok: 'Jana semula blok', eksport: 'Eksport PDF/DOCX' }
+const LABEL_KERJA: Record<KerjaGagal['jenis'], string> = { jana: 'Jana', jana_blok: 'Jana semula blok', eksport: 'Eksport PDF/Word' }
 
 /** Kerja yang gagal dengan sebab teknikal. Guru hanya melihat mesej mesra dan kuota mereka dipulangkan. */
 function SenaraiGagal() {

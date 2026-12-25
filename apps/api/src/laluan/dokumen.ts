@@ -201,6 +201,14 @@ export function laluanDokumen(app: FastifyInstance, ktx: Konteks) {
     return reply.code(202).send({ menunggu: true })
   })
 
+  // Penilaian terakhir guru untuk keseluruhan bahan, supaya butang kekal terpilih selepas muat semula.
+  app.get<{ Params: { id: string } }>('/v1/generations/:id/feedback', async (req) => {
+    const p = perluSesi(req)
+    const d = await milik(req.params.id, p.id)
+    const r = await satu(pool, 'SELECT penilaian FROM maklum_balas WHERE dokumen_id=? AND pengguna_id=? AND blok_id IS NULL AND penilaian IS NOT NULL ORDER BY id DESC LIMIT 1', [d.id, p.id])
+    return { penilaian: r ? Number(r.penilaian) : null }
+  })
+
   app.post<{ Params: { id: string } }>('/v1/generations/:id/feedback', async (req, reply) => {
     const p = perluSesi(req)
     const b = z.object({

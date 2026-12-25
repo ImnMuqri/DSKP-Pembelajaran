@@ -1,5 +1,5 @@
 'use client'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { BLOK_DISEMAK, KEMAHIRAN, semuaBlok, type Dokumen, type DokumenPenuh } from '@bahan/kongsi'
 import { api, mesejRalat } from '../../lib/api.ts'
@@ -10,6 +10,22 @@ import { Maskot, Tip } from '../Maskot.tsx'
 interface BadanMaklumBalas { penilaian?: 1 | -1; blokId?: string; komen?: string }
 const useMaklumBalas = (id: string) =>
   useMutation({ mutationFn: (badan: BadanMaklumBalas) => api(`/v1/generations/${encodeURIComponent(id)}/feedback`, { badan }) })
+
+type Penilaian = 1 | -1 | null
+/** Penilaian keseluruhan yang tersimpan, dan cara menukarnya. Pilihan kekal selepas muat semula. */
+function usePenilaian(id: string) {
+  const qc = useQueryClient()
+  const kunci = ['penilaian', id]
+  const semasa = useQuery({
+    queryKey: kunci,
+    queryFn: () => api<{ penilaian: Penilaian }>(`/v1/generations/${encodeURIComponent(id)}/feedback`).then((r) => r.penilaian),
+  })
+  const tukar = useMutation({
+    mutationFn: (penilaian: 1 | -1) => api(`/v1/generations/${encodeURIComponent(id)}/feedback`, { badan: { penilaian } }),
+    onSuccess: (_, penilaian) => qc.setQueryData(kunci, penilaian),
+  })
+  return { semasa, tukar }
+}
 
 export function DialogLapor({ id, blokId, tutup }: { id: string; blokId: string | null; tutup: () => void }) {
   const [komen, setKomen] = useState('')
@@ -55,7 +71,7 @@ export function KadButiran({ d }: { d: DokumenPenuh }) {
 }
 
 export function PanelTepi({ d, dok, onLapor, onPilih }: { d: DokumenPenuh; dok: Dokumen; onLapor: () => void; onPilih: (id: string) => void }) {
-  const nilai = useMaklumBalas(d.id)
+  const { semasa, tukar: nilai } = usePenilaian(d.id)
   const blok = semuaBlok(dok)
   const disemak = blok.filter((b) => BLOK_DISEMAK.includes(b.jenis))
   const sah = new Set(d.semakan?.disahkan)
@@ -85,8 +101,8 @@ export function PanelTepi({ d, dok, onLapor, onPilih }: { d: DokumenPenuh; dok: 
       <section className="kad" aria-labelledby="nilai">
         <h2 id="nilai" style={{ fontSize: 20 }}>Nilai bahan ini</h2>
         <div className="nilai">
-          <button aria-label="Bagus" aria-pressed={nilai.isSuccess && nilai.variables.penilaian === 1} disabled={nilai.isPending} onClick={() => nilai.mutate({ penilaian: 1 })}><Ikon n="sukaAtas" saiz={22} /></button>
-          <button aria-label="Kurang memuaskan" aria-pressed={nilai.isSuccess && nilai.variables.penilaian === -1} disabled={nilai.isPending} onClick={() => nilai.mutate({ penilaian: -1 })}><Ikon n="sukaBawah" saiz={22} /></button>
+          <button aria-label="Bagus" aria-pressed={semasa.data === 1} disabled={nilai.isPending || semasa.isPending} onClick={() => nilai.mutate(1)}><Ikon n="sukaAtas" saiz={22} /></button>
+          <button aria-label="Kurang memuaskan" aria-pressed={semasa.data === -1} disabled={nilai.isPending || semasa.isPending} onClick={() => nilai.mutate(-1)}><Ikon n="sukaBawah" saiz={22} /></button>
         </div>
         <p className="kecil redup" role="status">{nilai.isSuccess ? 'Terima kasih, cikgu!' : nilai.error ? mesejRalat(nilai.error) : ''}</p>
         <button className="btn-pautan" style={{ paddingLeft: 0 }} onClick={onLapor}>Laporkan kesilapan</button>
