@@ -290,4 +290,22 @@ export const MIGRASI: { nama: string; sql: string[] }[] = [
       `ALTER TABLE kerja ADD COLUMN tidak_sebelum DATETIME(3) NULL AFTER dikunci_pada`,
     ],
   },
+  {
+    nama: '008-pembetulan',
+    sql: [
+      `ALTER TABLE maklum_balas ADD COLUMN selesai_pada DATETIME(3) NULL AFTER komen`,
+      // Pembetulan yang admin luluskan daripada laporan guru. Yang aktif dimasukkan ke dalam setiap prompt jana.
+      `CREATE TABLE pembetulan (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        teks VARCHAR(300) NOT NULL,
+        maklum_balas_id INT NULL,
+        aktif TINYINT(1) NOT NULL DEFAULT 1,
+        dicipta_oleh INT NULL,
+        dicipta_pada DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        KEY ix_aktif (aktif, id),
+        FOREIGN KEY (maklum_balas_id) REFERENCES maklum_balas(id) ON DELETE SET NULL,
+        FOREIGN KEY (dicipta_oleh) REFERENCES pengguna(id) ON DELETE SET NULL
+      )`,
+    ],
+  },
 ]

@@ -51,6 +51,7 @@ export class Prompt {
       ['## Tema', ...k.tema.map((t) => `${t.nama}: contoh situasi ${t.situasi.join('; ')}`)].join('\n'),
       [`## ${LABEL_JENIS[p.jenis]}`, this.baca(`jenis/${p.jenis}.md`), arahanResipi(p), this.gaya(k)].join('\n'),
       ['## Jenis blok yang dibenarkan', ...k.blokDibenarkan.map((j) => `- ${this.baca(`blok/${j}.md`)}`)].join('\n'),
+      this.pembetulan(k),
       this.contoh(k),
     ]
     return lapisan.filter(Boolean).join('\n\n')
@@ -67,6 +68,16 @@ export class Prompt {
     if (p.kemahiran === 5) return false
     if (p.jenis === 'bahan_mengajar') return p.pilihan.subjenis === 'petikan_bacaan' || p.pilihan.subjenis === 'puisi'
     return p.kemahiran === 4 || p.kemahiran === 2
+  }
+
+  /** Kesilapan yang pernah dilaporkan guru dan disahkan admin. */
+  private pembetulan(k: KonteksJana): string {
+    if (!k.pembetulan?.length) return ''
+    return [
+      '## Pembetulan daripada guru',
+      'Kesilapan ini pernah berlaku dalam bahan sebelum ini dan telah disahkan. Patuhi setiap satu dalam semua kandungan dan jawapan.',
+      ...k.pembetulan.map((t) => `- ${bersihNota(t)}`),
+    ].join('\n')
   }
 
   private contoh(k: KonteksJana): string {

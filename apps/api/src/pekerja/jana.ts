@@ -8,6 +8,7 @@ import { muatDokumen } from '../dokumen.ts'
 import { muatPokok } from '../kurikulum.ts'
 import type { Kerja } from './baris.ts'
 import type { KonteksPekerja } from './gelung.ts'
+import { muatPembetulan } from './pembetulan.ts'
 import { perluDisemak, sepadan } from './pengesah.ts'
 import { sahkanBlok, tanpaJawapan, type BahagianMentah, type KonteksJana, type RangkaBahagian } from './penulis.ts'
 import { semakBlok, type Masalah } from './penyemak.ts'
@@ -31,6 +32,7 @@ export async function binaKonteks(ktx: KonteksPekerja, d: DokumenPenuh): Promise
     tp: pokok.sk.find((s) => s.kemahiran === p.kemahiran)?.tp ?? [],
     tema: pokok.tema.filter((t) => p.tema.includes(t.nama)).map(({ nama, situasi }) => ({ nama, situasi })),
     blokDibenarkan: blokUntuk(p),
+    pembetulan: await muatPembetulan(ktx.pool),
   }
 }
 

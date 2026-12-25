@@ -49,7 +49,7 @@ export async function sediaPangkalan() {
 }
 
 export async function kosongkanPengguna(pool: mysql.Pool) {
-  for (const t of ['kod_promo_guna', 'kod_promo', 'lejar', 'kantung', 'pengasas', 'pembayaran', 'langganan', 'maklum_balas', 'fail_eksport', 'kerja', 'dokumen_sp', 'dokumen', 'penggunaan', 'sesi', 'pengguna']) await laksana(pool, `DELETE FROM ${t}`)
+  for (const t of ['kod_promo_guna', 'kod_promo', 'lejar', 'kantung', 'pengasas', 'pembayaran', 'langganan', 'pembetulan', 'maklum_balas', 'fail_eksport', 'kerja', 'dokumen_sp', 'dokumen', 'penggunaan', 'sesi', 'pengguna']) await laksana(pool, `DELETE FROM ${t}`)
 }
 
 export function konfigUjian(ubah: Partial<Konfig> = {}): Konfig {

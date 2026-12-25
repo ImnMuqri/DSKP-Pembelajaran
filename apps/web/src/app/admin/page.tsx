@@ -7,6 +7,7 @@ import { JENIS, LABEL_JENIS, type Jenis, type PerbezaanKurikulum } from '@bahan/
 import { api, mesejRalat } from '../../lib/api.ts'
 import { masaLalu } from '../../lib/masa.ts'
 import { Pembayaran } from '../../komponen/AdminBayar.tsx'
+import { MaklumBalas } from '../../komponen/AdminMaklum.tsx'
 import { SenaraiPengguna } from '../../komponen/AdminPengguna.tsx'
 import { Ikon } from '../../komponen/Ikon.tsx'
 import { RalatAiman, Tip } from '../../komponen/Maskot.tsx'
@@ -14,11 +15,6 @@ import { Rangka, RangkaTulang } from '../../komponen/Rangka.tsx'
 
 interface HariGuna { tarikh: string; jumlah: number; gagal: number; ikutJenis: Partial<Record<Jenis, number>>; purataSaat: number | null }
 interface Penggunaan { hari: HariGuna[]; pengguna: { jumlah: number; onboarding: number } }
-interface ItemMaklum {
-  id: number; dokumenId: string; blokId: string | null; penilaian: 1 | -1 | null; komen: string | null
-  tajuk: string; jenis: Jenis; emel: string; diciptaPada: string
-}
-const SAIZ_MAKLUM = 50
 
 const Tulang = () => <div className="tulang" style={{ height: 260 }} aria-busy="true" aria-label="Memuatkan" />
 const peratus = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '0%')
@@ -75,49 +71,6 @@ function Kurikulum() {
             </div>
           )}
           <button className="btn btn-utama btn-kecil" style={{ marginTop: 18 }} disabled={hantar.isPending} onClick={() => hantar.mutate({ isi: fail.isi, sahkan: true })}>Sahkan import</button>
-        </div>
-      )}
-    </section>
-  )
-}
-
-function MaklumBalas() {
-  const [halaman, setHalaman] = useState(1)
-  const q = useQuery({
-    queryKey: ['admin', 'maklum', halaman],
-    queryFn: () => api<{ item: ItemMaklum[] }>(`/v1/admin/feedback?halaman=${halaman}`),
-    placeholderData: (lama) => lama,
-  })
-  if (q.error) return <RalatAiman mesej={mesejRalat(q.error)} cubaLagi={() => q.refetch()} />
-  if (!q.data) return <Tulang />
-  const item = q.data.item
-  return (
-    <section className="kad" aria-labelledby="maklum">
-      <h2 id="maklum">Maklum balas</h2>
-      {item.length === 0 ? <p className="redup" style={{ marginTop: 12 }}>Tiada laporan{halaman > 1 ? ' lagi' : ' buat masa ini'}.</p> : (
-        <div className="skrol-x" style={{ marginTop: 16 }}>
-          <table className="jadual-admin">
-            <thead><tr><th>Bila</th><th>Bahan</th><th>Laporan</th><th>Guru</th></tr></thead>
-            <tbody>
-              {item.map((m) => (
-                <tr key={m.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{masaLalu(m.diciptaPada)}</td>
-                  <td>
-                    <Link href={`/admin/dokumen/?${new URLSearchParams({ id: m.dokumenId, ...(m.blokId ? { blok: m.blokId } : {}) })}`}><strong>{m.tajuk}</strong></Link>
-                    <div className="kecil redup">{LABEL_JENIS[m.jenis]}{m.blokId ? ' · soalan tertentu' : ''}</div>
-                  </td>
-                  <td>{m.penilaian === -1 && <span className="lencana-status gagal">Kurang memuaskan</span>} {m.komen}</td>
-                  <td className="kecil">{m.emel}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {(halaman > 1 || item.length === SAIZ_MAKLUM) && (
-        <div style={{ display: 'flex', gap: 12, marginTop: 18 }}>
-          <button className="btn btn-garis" disabled={halaman === 1} onClick={() => setHalaman(halaman - 1)}><Ikon n="kiri" /> Lebih baharu</button>
-          <button className="btn btn-garis" disabled={item.length < SAIZ_MAKLUM} onClick={() => setHalaman(halaman + 1)}>Lebih lama <Ikon n="kanan" /></button>
         </div>
       )}
     </section>

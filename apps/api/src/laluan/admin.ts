@@ -7,6 +7,7 @@ import { tunaikan } from '../bayar/tunai.ts'
 import { bakiSet, beriKantung } from '../lejar.ts'
 import { json, laksana, pilih, satu } from '../db/pangkalan.ts'
 import { muatDokumen } from '../dokumen.ts'
+import { HAD_PEMBETULAN } from '../pekerja/pembetulan.ts'
 import { RalatHttp, tiada, type Konteks } from '../http.ts'
 import { importKurikulum } from '../kurikulum.ts'
 import { perluAdmin } from './auth.ts'
@@ -50,18 +51,68 @@ export function laluanAdmin(app: FastifyInstance, ktx: Konteks) {
 
   app.get('/v1/admin/feedback', async (req) => {
     perluAdmin(req)
-    const { halaman } = z.object({ halaman: z.coerce.number().int().min(1).default(1) }).parse(req.query)
-    const baris = await pilih(pool, `SELECT m.id, m.dokumen_id, m.blok_id, m.penilaian, m.komen, m.dicipta_pada, d.tajuk, d.jenis, p.emel
+    const { halaman, status } = z.object({
+      halaman: z.coerce.number().int().min(1).default(1), status: z.enum(['baru', 'selesai']).default('baru'),
+    }).parse(req.query)
+    const baris = await pilih(pool, `SELECT m.id, m.dokumen_id, m.blok_id, m.penilaian, m.komen, m.dicipta_pada, m.selesai_pada, d.tajuk, d.jenis, p.emel,
+        (SELECT b.teks FROM pembetulan b WHERE b.maklum_balas_id = m.id ORDER BY b.id DESC LIMIT 1) pembetulan
       FROM maklum_balas m JOIN dokumen d ON d.id = m.dokumen_id JOIN pengguna p ON p.id = m.pengguna_id
-      WHERE m.penilaian = -1 OR m.komen IS NOT NULL
+      WHERE (m.penilaian = -1 OR m.komen IS NOT NULL) AND m.selesai_pada IS ${status === 'baru' ? '' : 'NOT '}NULL
       ORDER BY m.dicipta_pada DESC, m.id DESC LIMIT 50 OFFSET ?`, [(halaman - 1) * 50])
     return {
       item: baris.map((b) => ({
         id: b.id, dokumenId: b.dokumen_id, blokId: b.blok_id, penilaian: b.penilaian, komen: b.komen,
         tajuk: b.tajuk, jenis: b.jenis, emel: b.emel, diciptaPada: new Date(b.dicipta_pada).toISOString(),
+        selesaiPada: b.selesai_pada ? new Date(b.selesai_pada).toISOString() : null, pembetulan: b.pembetulan ?? null,
       })),
       halaman,
     }
+  })
+
+  // Tandakan laporan selesai. Dengan `pembetulan`, teks itu (disunting admin) dimasukkan ke dalam setiap prompt jana selepas ini.
+  app.post<{ Params: { id: string } }>('/v1/admin/feedback/:id/selesai', async (req) => {
+    const admin = perluAdmin(req)
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params)
+    const { pembetulan } = z.object({ pembetulan: z.string().trim().min(3).max(300).optional() }).strict().parse(req.body ?? {})
+    const r = await laksana(pool, 'UPDATE maklum_balas SET selesai_pada=NOW(3) WHERE id=? AND selesai_pada IS NULL', [id])
+    if (!r.affectedRows) {
+      if (!(await satu(pool, 'SELECT 1 ada FROM maklum_balas WHERE id=?', [id]))) throw new RalatHttp(404, 'Laporan tidak dijumpai.')
+      throw new RalatHttp(409, 'Laporan ini sudah selesai.')
+    }
+    if (pembetulan) await laksana(pool, 'INSERT INTO pembetulan (teks, maklum_balas_id, dicipta_oleh) VALUES (?,?,?)', [pembetulan, id, admin.id])
+    return { ok: true }
+  })
+
+  app.get('/v1/admin/pembetulan', async (req) => {
+    perluAdmin(req)
+    const baris = await pilih(pool, `SELECT b.id, b.teks, b.aktif, b.dicipta_pada, b.maklum_balas_id, p.emel oleh
+      FROM pembetulan b LEFT JOIN pengguna p ON p.id = b.dicipta_oleh ORDER BY b.aktif DESC, b.id DESC LIMIT 200`)
+    return {
+      item: baris.map((b) => ({
+        id: b.id, teks: b.teks, aktif: Boolean(b.aktif), maklumBalasId: b.maklum_balas_id, oleh: b.oleh ?? null,
+        diciptaPada: new Date(b.dicipta_pada).toISOString(),
+      })),
+      had: HAD_PEMBETULAN,
+    }
+  })
+
+  app.post('/v1/admin/pembetulan', async (req) => {
+    const admin = perluAdmin(req)
+    const { teks } = z.object({ teks: z.string().trim().min(3).max(300) }).strict().parse(req.body)
+    const r = await laksana(pool, 'INSERT INTO pembetulan (teks, dicipta_oleh) VALUES (?,?)', [teks, admin.id])
+    return { id: r.insertId }
+  })
+
+  app.post<{ Params: { id: string } }>('/v1/admin/pembetulan/:id', async (req) => {
+    perluAdmin(req)
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params)
+    const b = z.object({ aktif: z.boolean().optional(), teks: z.string().trim().min(3).max(300).optional() }).strict()
+      .refine((x) => x.aktif !== undefined || x.teks !== undefined, 'Tiada perubahan.').parse(req.body)
+    const r = await laksana(pool, 'UPDATE pembetulan SET aktif=COALESCE(?, aktif), teks=COALESCE(?, teks) WHERE id=?', [
+      b.aktif === undefined ? null : Number(b.aktif), b.teks ?? null, id,
+    ])
+    if (!r.affectedRows) throw new RalatHttp(404, 'Pembetulan tidak dijumpai.')
+    return { ok: true }
   })
 
   const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null)

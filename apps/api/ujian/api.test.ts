@@ -7,6 +7,7 @@ import { laksana, pilih, satu } from '../src/db/pangkalan.ts'
 import { importKurikulum } from '../src/kurikulum.ts'
 import { beriKantung } from '../src/lejar.ts'
 import { pulangKuota } from '../src/kuota.ts'
+import { muatPembetulan } from '../src/pekerja/pembetulan.ts'
 import { KANDUNGAN, PERMINTAAN, aplikasiUjian, bacaFailKurikulum, kosongkanPengguna, sediaPangkalan, siapkan } from './bantu.ts'
 
 let pool: Pool
@@ -479,7 +480,26 @@ describe('admin', () => {
     expect(u.json().hari[0]).toMatchObject({ jumlah: 1, gagal: 0, ikutJenis: { lembaran_kerja: 1 } })
 
     const f = await app.inject({ method: 'GET', url: '/v1/admin/feedback', cookies: admin })
-    expect(f.json().item[0]).toMatchObject({ dokumenId: id, blokId: 's2', komen: 'Salah eja', penilaian: -1 })
+    expect(f.json().item[0]).toMatchObject({ dokumenId: id, blokId: 's2', komen: 'Salah eja', penilaian: -1, selesaiPada: null })
+
+    // Selesai dengan pembetulan: laporan pindah ke senarai selesai dan pembetulan aktif masuk ke prompt.
+    const mId = f.json().item[0].id
+    const selesai = (payload: object) => app.inject({ method: 'POST', url: `/v1/admin/feedback/${mId}/selesai`, cookies: admin, payload })
+    expect((await app.inject({ method: 'POST', url: `/v1/admin/feedback/${mId}/selesai`, cookies: guru, payload: {} })).statusCode).toBe(403)
+    expect((await selesai({ pembetulan: 'Eja "mempamerkan", bukan "memamerkan".' })).statusCode).toBe(200)
+    expect((await selesai({})).statusCode).toBe(409)
+    expect((await app.inject({ method: 'POST', url: '/v1/admin/feedback/999999/selesai', cookies: admin, payload: {} })).statusCode).toBe(404)
+    expect((await app.inject({ method: 'GET', url: '/v1/admin/feedback', cookies: admin })).json().item).toEqual([])
+    const sudah = (await app.inject({ method: 'GET', url: '/v1/admin/feedback?status=selesai', cookies: admin })).json().item
+    expect(sudah[0]).toMatchObject({ id: mId, pembetulan: 'Eja "mempamerkan", bukan "memamerkan".' })
+    expect(await muatPembetulan(pool)).toEqual(['Eja "mempamerkan", bukan "memamerkan".'])
+
+    const senarai = (await app.inject({ method: 'GET', url: '/v1/admin/pembetulan', cookies: admin })).json()
+    expect(senarai.item[0]).toMatchObject({ aktif: true, maklumBalasId: mId, oleh: 'admin@x.my' })
+    await app.inject({ method: 'POST', url: '/v1/admin/pembetulan', cookies: admin, payload: { teks: 'Guna "di sini", bukan "disini".' } })
+    expect((await app.inject({ method: 'POST', url: `/v1/admin/pembetulan/${senarai.item[0].id}`, cookies: admin, payload: { aktif: false } })).statusCode).toBe(200)
+    expect(await muatPembetulan(pool)).toEqual(['Guna "di sini", bukan "disini".'])
+    expect((await app.inject({ method: 'POST', url: '/v1/admin/pembetulan/999999', cookies: admin, payload: { aktif: true } })).statusCode).toBe(404)
 
     const d = await app.inject({ method: 'GET', url: `/v1/admin/generations/${id}`, cookies: admin })
     expect(d.statusCode).toBe(200)

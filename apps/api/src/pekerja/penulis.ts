@@ -10,6 +10,8 @@ export interface KonteksJana {
   tp: { tahap: number; pernyataan: string }[]
   tema: { nama: string; situasi: string[] }[]
   blokDibenarkan: JenisBlok[]
+  /** Pembetulan yang admin luluskan daripada laporan guru. Dipatuhi dalam setiap bahan. */
+  pembetulan?: string[]
 }
 
 export interface RangkaBahagian {
